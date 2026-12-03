@@ -221,6 +221,34 @@ body{background:#0b1220;color:#f8fafc}
 .proof-upload{position:relative;display:block;min-height:48px;cursor:pointer;touch-action:manipulation}
 .proof-file-input{position:absolute;inset:0;width:100%;height:100%;opacity:0.01;cursor:pointer;z-index:2;font-size:16px}
 
+
+/* Winner result popup: screenshot-inspired structure in Victor Bingo navy/gold colors. */
+#winnerModal{padding:10px;background:rgba(3,8,20,.78);overflow-y:auto}
+#winnerModal .winner-card{width:100%;max-width:560px;max-height:94dvh;overflow-y:auto;border:5px solid #facc15;border-radius:42px;padding:22px 18px 20px;background:#172338;color:#f8fafc;box-shadow:0 15px 55px #0009}
+.winner-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#facc15;font-size:clamp(20px,6vw,34px);font-weight:900}
+.winner-topline .winner-total{color:#facc15;white-space:nowrap}
+.winner-topline small{font-size:14px;color:#cbd5e1}
+#winnerModal #winnerTitle{font-size:clamp(25px,7vw,38px);font-weight:900;font-style:italic;color:#facc15;margin:12px 0 18px}
+.winner-pool{margin:16px auto 20px;max-width:330px;padding:16px 10px;border:1px solid #52627a;border-radius:25px;background:#24344d;display:flex;flex-direction:column;gap:5px}
+.winner-pool small{font-size:13px;letter-spacing:2px;color:#cbd5e1;font-weight:900}
+.winner-pool strong{font-size:clamp(27px,7vw,40px);color:#4ade80}
+.winner-entry{margin:14px auto 18px;max-width:470px;padding:14px 12px 12px;border:1px solid #52627a;border-radius:32px;background:#1e293b;box-shadow:0 5px 15px #0005}
+.winner-entry-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px;color:#facc15;font-size:clamp(15px,4.5vw,25px);font-style:italic}
+.winner-entry-head .winner-player{color:#4ade80;text-align:right;overflow-wrap:anywhere}
+.winner-letters,.winner-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.winner-letters{margin:0 auto 6px;max-width:370px}
+.winner-letters span{padding:6px 0;border-radius:6px;background:#334155;color:#facc15;font-size:17px;font-weight:900;font-style:italic}
+.winner-grid{max-width:370px;margin:auto;padding:8px;border:2px solid #52627a;border-radius:18px;background:#101a2b}
+.winner-cell{aspect-ratio:1;display:grid;place-items:center;border-radius:8px;background:#24344d;border:1px solid #52627a;color:#e2e8f0;font-size:clamp(14px,4vw,22px);font-weight:900}
+.winner-cell.called{background:#15803d;border-color:#22c55e;color:white;box-shadow:0 0 7px #22c55e55}
+.winner-cell.free{background:#b8860b;color:#111827}
+.winner-entry-prize{margin-top:10px;color:#4ade80;font-weight:900;font-size:16px}
+.house-share{margin:0 0 10px;font-size:11px}
+.next-round-label{margin-top:12px;padding:10px 8px;border-radius:30px;background:#24344d;border:1px solid #52627a;color:#facc15;font-size:15px;font-weight:900;letter-spacing:1px}
+#winnerModal .progress{height:13px;margin-top:7px;background:#334155;border:1px solid #52627a}
+#winnerModal .progress-bar{background:#facc15}
+@media(max-width:480px){#winnerModal{padding:8px}#winnerModal .winner-card{padding:18px 12px 16px;border-radius:36px;max-height:94dvh}.winner-entry{padding:11px 8px;border-radius:25px}.winner-grid{gap:4px;padding:6px}.winner-cell{border-radius:7px}.winner-entry-head{font-size:clamp(14px,4vw,20px)}}
+
 </style>
 </head>
 <body>
@@ -305,15 +333,13 @@ body{background:#0b1220;color:#f8fafc}
  </div>
 </div>
 <div class="modal" id="winnerModal">
- <div class="modal-content">
-  <div class="trophy">🏆</div>
+ <div class="modal-content winner-card">
+  <div class="winner-topline"><strong id="winnerRank">1 አሸናፊ</strong><strong class="winner-total"><span id="winnerPrizeTop">0.00</span> <small>ETB</small></strong></div>
   <h2 id="winnerTitle">BINGO WINNER!</h2>
-  <div id="winnerRows"></div>
-  <p class="muted">TOTAL PRIZE POOL</p>
-  <div class="prize" id="winnerPrize">0.00 ETB</div>
-  <p class="muted" id="houseShare"></p>
-  <p class="muted">Next round starts in</p>
-  <div class="winner-name"><span id="winnerCountdown">10</span>s</div>
+  <div id="winnerRows" class="winner-entries"></div>
+  <div class="winner-pool"><small>TOTAL PRIZE POOL</small><strong id="winnerPrize">0.00 ETB</strong></div>
+  <p class="muted house-share" id="houseShare"></p>
+  <div class="next-round-label">NEXT ROUND: <strong id="winnerCountdown">10</strong>S</div>
   <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
  </div>
 </div>
@@ -459,20 +485,36 @@ function renderTickets(s){
   wrap.append(title,grid,footer);box.appendChild(wrap);
  });
 }
-function renderWinner(round){
+function renderWinner(round, calledBalls=[]){
  const winners=round.winners||[];
- $("winnerTitle").textContent=winners.length?"🎉 BINGO WINNER!":"ROUND COMPLETE";
+ $("winnerTitle").textContent=winners.length?"BINGO WINNER!":"ROUND COMPLETE";
+ $("winnerRank").textContent=winners.length+" አሸናፊ";
  $("winnerRows").innerHTML="";
- winners.forEach(w=>{
-  const p=document.createElement("p");
-  p.innerHTML="<strong></strong><br><span class='muted'></span><br><strong></strong>";
-  p.children[0].textContent=w.name||"Player";
-  p.children[1].textContent="Winning Cartela #"+w.cardNumber+" · "+(w.pattern||"Bingo");
-  p.children[2].textContent=money(w.prizeCents)+" prize";
-  $("winnerRows").appendChild(p);
+ const called=new Set((calledBalls||[]).map(Number));
+ winners.forEach((w,index)=>{
+  const entry=document.createElement("section");entry.className="winner-entry";
+  const head=document.createElement("div");head.className="winner-entry-head";
+  const cardLabel=document.createElement("strong");cardLabel.textContent="CARTELA #"+w.cardNumber;
+  const name=document.createElement("strong");name.className="winner-player";name.textContent=w.name||"Player";
+  head.append(cardLabel,name);entry.appendChild(head);
+  if(Array.isArray(w.card)){
+   const letters=document.createElement("div");letters.className="winner-letters";
+   "BINGO".split("").forEach(letter=>{const span=document.createElement("span");span.textContent=letter;letters.appendChild(span);});
+   const grid=document.createElement("div");grid.className="winner-grid";
+   w.card.flat().forEach(value=>{
+    const cell=document.createElement("span");cell.className="winner-cell";
+    if(Number(value)===0){cell.textContent="★";cell.classList.add("free");}
+    else{cell.textContent=value;if(called.has(Number(value)))cell.classList.add("called");}
+    grid.appendChild(cell);
+   });
+   entry.append(letters,grid);
+  }
+  const prize=document.createElement("div");prize.className="winner-entry-prize";prize.textContent=money(w.prizeCents)+" prize";
+  entry.appendChild(prize);$("winnerRows").appendChild(entry);
  });
  $("winnerPrize").textContent=money(round.prizePoolCents);
- $("houseShare").textContent="House share: "+money(round.houseCents);
+ $("winnerPrizeTop").textContent=(Number(round.prizePoolCents||0)/100).toFixed(0);
+ $("houseShare").textContent="HOUSE SHARE: "+money(round.houseCents);
  $("winnerCountdown").textContent=round.countdown??10;
  $("progressBar").style.width=(Math.max(0,Number(round.countdown??10))/10*100)+"%";
 }
@@ -517,7 +559,7 @@ function renderState(s){
  }else{
   showScreen("winner");
   $("time").textContent=(r.countdown??10)+"s";
-  renderWinner(r);
+  renderWinner(r,s.balls||[]);
  }
 }
 async function refresh(){
