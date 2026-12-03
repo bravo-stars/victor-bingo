@@ -346,6 +346,33 @@ body{background:#0b1220;color:#f8fafc}
  .next-round-label{font-size:11px;padding:6px}
 }
 
+
+/* Slightly smaller winner popup, preserving VIP colors and structure. */
+#winnerModal .winner-card{max-width:405px;padding:11px 10px 10px;border-width:3px;border-radius:23px}
+.winner-topline{font-size:clamp(16px,4.4vw,22px)}
+#winnerModal #winnerTitle{font-size:clamp(18px,5vw,25px);margin:6px 0 8px}
+.winner-pool{max-width:245px;padding:8px 7px;margin:7px auto 9px}
+.winner-pool small{font-size:9px}
+.winner-pool strong{font-size:clamp(20px,5.5vw,28px)}
+.winner-entry{max-width:360px;padding:8px 7px;margin:7px auto 8px;border-radius:18px}
+.winner-entry-head{font-size:clamp(12px,3.4vw,17px);margin-bottom:5px}
+.winner-letters,.winner-grid{max-width:285px;gap:3px}
+.winner-letters span{font-size:12px;padding:3px 0}
+.winner-grid{padding:5px;border-radius:12px}
+.winner-cell{font-size:clamp(11px,3vw,16px);border-radius:5px}
+.winner-entry-prize{font-size:12px;margin-top:5px}
+.house-share{font-size:8px;margin-bottom:4px}
+.next-round-label{font-size:11px;padding:6px;margin-top:5px}
+#winnerModal .progress{height:8px;margin-top:4px}
+@media(max-width:480px){
+ #winnerModal .winner-card{max-width:390px;max-height:90dvh;padding:10px 8px 9px;border-radius:21px}
+ .winner-entry{padding:7px 6px;margin:6px auto 7px}
+ .winner-pool{padding:7px 6px;margin:6px auto 8px}
+ .winner-cell{font-size:clamp(10px,2.9vw,14px)}
+ .winner-entry-head{font-size:clamp(11px,3.2vw,15px)}
+ .next-round-label{font-size:10px;padding:5px}
+}
+
 </style>
 </head>
 <body>
