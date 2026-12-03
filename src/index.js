@@ -18,8 +18,7 @@ app.get("/health", (req,res) => res.json({ok:true,service:"victor-bingo"}));
 app.get("/api/config", (req,res) => res.json({
   ticketPriceCents:1000,
   paymentName:process.env.PAYMENT_ACCOUNT_NAME || "Samuel Adino",
-  telebirrNumber:process.env.TELEBIRR_NUMBER || "0945723383",
-  cbeNumber:process.env.CBE_BIRR_NUMBER || "0945723383",
+  telebirrNumber:"0945723383",
   botUrl:process.env.BOT_USERNAME ? "https://t.me/" + process.env.BOT_USERNAME.replace(/^@/,"") : null
 }));
 
@@ -79,8 +78,8 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
   const {kind,method,amount,payoutAccount,senderReference} = req.body || {};
   const cents = Math.round(Number(amount) * 100);
   if (!["deposit","withdrawal"].includes(kind) || method !== "telebirr" ||
-      !Number.isSafeInteger(cents) || cents < 100 || cents > 100000000) {
-    return res.status(400).json({error:"Enter a valid amount (minimum 1 ETB) and payment method."});
+      !Number.isSafeInteger(cents) || (kind === "deposit" ? cents < 2000 : cents < 10000) || cents > 100000000) {
+    return res.status(400).json({error:kind === "deposit" ? "Minimum deposit is 20 ETB." : "Minimum withdrawal is 100 ETB."});
   }
   if (kind === "withdrawal" && (!payoutAccount || String(payoutAccount).trim().length < 5)) {
     return res.status(400).json({error:"Enter the account or phone number for the withdrawal."});
@@ -196,8 +195,8 @@ if (BOT_TOKEN) {
       return ctx.reply("Enter the Telebirr phone number where you want to receive the money:");
     }
     const paymentNumber = state.method === "telebirr"
-      ? (process.env.TELEBIRR_NUMBER || "0945723383")
-      : (process.env.CBE_BIRR_NUMBER || "0945723383");
+      ? ("0945723383")
+      : ("0945723383");
     return ctx.reply("💳 DEPOSIT · " + state.method.toUpperCase() +
       "\nAccount name: " + (process.env.PAYMENT_ACCOUNT_NAME || "Samuel Adino") +
       "\nPayment number: " + paymentNumber +
@@ -243,7 +242,7 @@ if (BOT_TOKEN) {
     if (value.startsWith("/")) return next();
     if (state.step === "amount") {
       const amount = Number(value);
-      if (!Number.isFinite(amount) || amount < 1 || amount > 1000000) return ctx.reply("Enter a valid amount of at least 1 ETB:");
+      if (!Number.isFinite(amount) || amount < (state.kind === "deposit" ? 20 : 100) || amount > 1000000) return ctx.reply("Minimum is " + (state.kind === "deposit" ? "20" : "100") + " ETB. Enter a valid amount:");
       state.amount = Math.round(amount * 100);
       if (state.kind === "deposit") {
         state.step = "reference";
