@@ -205,7 +205,7 @@ body{background:#0b1220;color:#f8fafc}
  <div class="stat"><small>SOLD</small><strong id="sold">0</strong></div>
  <div class="stat"><small>TIME</small><strong id="time">30s</strong></div>
  <div class="stat balance"><small>BALANCE</small><button id="balanceToggle" type="button" aria-label="Show balance" aria-pressed="false">◉̸</button><strong id="balance">•••• ETB</strong></div>
-</div><div class="wallet-actions"><button type="button" id="openDeposit">＋ DEPOSIT</button><button type="button" id="openWithdraw">↗ WITHDRAW</button></div><div class="hidden"><span id="roundNo">—</span><span id="status">CONNECTING</span></div>
+</div><div class="wallet-actions" id="walletActions"><button type="button" id="openDeposit">＋ DEPOSIT</button><button type="button" id="openWithdraw">↗ WITHDRAW</button></div><div class="hidden"><span id="roundNo">—</span><span id="status">CONNECTING</span></div>
 
 <div id="login" class="panel hidden">
  <h2>Open Victor Bingo in Telegram</h2>
@@ -549,7 +549,7 @@ $("sendWithdraw").addEventListener("click",async()=>{
  const amount=Number($("withdrawAmount").value),payoutAccount=$("withdrawPhone").value.trim();
  $("withdrawFeedback").textContent="";
  if(!Number.isFinite(amount)||amount<100){$("withdrawFeedback").textContent="Minimum withdrawal is 100 ETB.";return;}
- if(!/^09\\d{8}$/.test(payoutAccount)){ $("withdrawFeedback").textContent="Enter a valid 10-digit Telebirr number starting with 09.";return;}
+ if(!/^09\d{8}$/.test(payoutAccount)){ $("withdrawFeedback").textContent="Enter a valid 10-digit Telebirr number starting with 09.";return;}
  $("sendWithdraw").disabled=true;
  try{const d=await api("/api/payments",{method:"POST",body:JSON.stringify({kind:"withdrawal",method:"telebirr",amount,payoutAccount})});$("withdrawFeedback").textContent="Withdrawal request #"+d.requestId+" sent for admin review."; $("withdrawAmount").value="";$("withdrawPhone").value="";await refresh();$("withdrawBalance").textContent=currentBalanceText;}
  catch(e){$("withdrawFeedback").textContent=e.message;}
