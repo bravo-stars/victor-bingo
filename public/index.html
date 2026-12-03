@@ -247,7 +247,7 @@ body{background:#0b1220;color:#f8fafc}
   <p class="muted">Choose Cartela 1–600 · Maximum 2 · 10 ETB each</p>
   <div id="cardSelection"></div>
   <p class="muted" id="selectionHint">Select an available Cartela number.</p>
-  <div class="slots"><div id="slot1">＋<small>SLOT 1 EMPTY</small></div><div id="slot2">＋<small>SLOT 2 EMPTY</small></div></div><div class="wallet-actions" id="walletActions"><button type="button" id="openDeposit">＋ DEPOSIT</button><button type="button" id="openWithdraw">↗ WITHDRAW</button></div><button class="primary hidden" id="buy" disabled>CONFIRM CARTELA · 10 ETB</button>
+  <div class="slots"><div id="slot1">＋<small>SLOT 1 EMPTY</small></div><div id="slot2">＋<small>SLOT 2 EMPTY</small></div></div><div class="wallet-actions" id="walletActions"><button type="button" id="openDeposit">＋ DEPOSIT</button><button type="button" id="openWithdraw">↗ WITHDRAW</button></div>
   <div id="message" class="notice">Connecting to game server…</div>
  </div>
 </section>
@@ -323,7 +323,7 @@ const tg=window.Telegram?.WebApp;
 if(tg){tg.ready();tg.expand();}
 const $=id=>document.getElementById(id);
 const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
-let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null,balanceVisible=false,currentBalanceText="0.00 ETB";
+let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null,balanceVisible=false,currentBalanceText="0.00 ETB",purchaseInProgress=false;
 const money=c=>(Number(c||0)/100).toFixed(2)+" ETB";
 function setMessage(text){const el=$("message");el.textContent=text;el.classList.toggle("hidden",!text);}
 function showScreen(name){
@@ -391,31 +391,22 @@ function renderSelection(s) {
    else if(sold.has(n)){b.classList.add("sold");b.disabled=true;}
    else if(selectedCards.includes(n)){b.classList.add("selected");}
    b.addEventListener("click",()=>{
-    if(selectedCards.includes(n)){
-     selectedCards=selectedCards.filter(x=>x!==n);
-     delete previewCards[n];
-    }else{
-     if(owned.size+selectedCards.length>=2){
-      setMessage("Maximum 2 Cartelas per round.");
-      return;
-     }
-     selectedCards.push(n);
-     loadCardPreview(n);
+    if(purchaseInProgress)return;
+    if(owned.size>=2){
+     setMessage("Maximum 2 Cartelas per round.");
+     return;
     }
+    selectedCards=[n];
     selectionSignature=null;
     renderSelection(currentState);
+    buyTicket();
    });
    box.appendChild(b);
   }
  }
  renderSelectionSlots(s);
  const count=selectedCards.length;
- $("buy").classList.toggle("hidden",count===0);
- $("buy").disabled=count===0||!s.round||s.round.status!=="waiting"||
-  s.round.countdown<=0||owned.size+count>2;
- $("buy").textContent="CONFIRM "+count+" CARTELA(S) · "+(count*10)+" ETB";
- $("selectionHint").textContent="Selected: "+count+"/2 · Total: "+(count*10)+
-  " ETB · Green = yours · Orange = sold · Yellow = selected";
+ $("selectionHint").textContent="Tap an available Cartela to purchase it · Maximum 2 · 10 ETB each";
 }
 
 function formatBallLabel(number){
@@ -537,9 +528,9 @@ async function refresh(){
  }
 }
 async function buyTicket(){
- if(!selectedCards.length)return;
+ if(!selectedCards.length||purchaseInProgress)return;
  const cardNumbers=[...selectedCards];
- $("buy").disabled=true;
+ purchaseInProgress=true;
  try{
   await api("/api/tickets",{
    method:"POST",
@@ -551,12 +542,13 @@ async function buyTicket(){
   setMessage("");
   await refresh();
  }catch(e){
+  selectedCards=[];
   setMessage(e.message);
-  if(currentState)renderSelection(currentState);
+  if(currentState){selectionSignature=null;renderSelection(currentState);}
+ }finally{
+  purchaseInProgress=false;
  }
 }
-
-$("buy").addEventListener("click",buyTicket);
 function walletModal(id){$(id).classList.add("show");}
 document.getElementById("openDeposit").addEventListener("click",()=>walletModal("depositModal"));
 document.getElementById("openWithdraw").addEventListener("click",()=>{walletModal("withdrawModal");$("withdrawBalance").textContent=currentBalanceText;});
