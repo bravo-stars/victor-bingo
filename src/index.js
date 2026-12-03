@@ -104,16 +104,23 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
       );
     }
     await client.query("COMMIT");
-    if(kind==="deposit" && proofData && bot && ADMIN_ID){
+    if(kind==="deposit" && bot && ADMIN_ID){
+      const requestId=result.rows[0].id;
+      const kb=new InlineKeyboard().text("✅ Approve","payment:approve:"+requestId).text("❌ Reject","payment:reject:"+requestId);
+      const adminText="📥 NEW DEPOSIT REQUEST #"+requestId+"\\nUser: "+req.victorUser.telegram_id+"\\nAmount: "+amount+" ETB\\nMethod: Telebirr\\nTransaction ID/SMS: "+(senderReference?String(senderReference).trim():"Not provided")+(proofData?"\\nPayment screenshot attached.":"\\nNo screenshot attached.");
       try{
-        const match=proofData.match(/^data:(image\/(?:png|jpe?g|webp));base64,(.+)$/i);
-        const buffer=Buffer.from(match[2],"base64");
-        const sent=await bot.api.sendPhoto(ADMIN_ID,new InputFile(buffer,"payment-proof"));
-        const photoId=sent.photo?.[sent.photo.length-1]?.file_id;
-        if(photoId) await pool.query("UPDATE payment_requests SET proof_file_id=$1 WHERE id=$2",[photoId,result.rows[0].id]);
-        const kb=new InlineKeyboard().text("✅ Approve","payment:approve:"+result.rows[0].id).text("❌ Reject","payment:reject:"+result.rows[0].id);
-        await bot.api.sendMessage(ADMIN_ID,"📥 NEW DEPOSIT REQUEST #"+result.rows[0].id+"\nUser: "+req.victorUser.telegram_id+"\nAmount: "+amount+" ETB\nMethod: Telebirr\nPayment screenshot attached.",{reply_markup:kb});
-      }catch(photoError){console.error("Could not forward Mini App deposit screenshot:",photoError.message);}
+        if(proofData){
+          const match=proofData.match(/^data:(image\\/(?:png|jpe?g|webp));base64,(.+)$/i);
+          const buffer=Buffer.from(match[2],"base64");
+          const sent=await bot.api.sendPhoto(ADMIN_ID,new InputFile(buffer,"payment-proof"),{caption:adminText,reply_markup:kb});
+          const photoId=sent.photo?.[sent.photo.length-1]?.file_id;
+          if(photoId) await pool.query("UPDATE payment_requests SET proof_file_id=$1 WHERE id=$2",[photoId,requestId]);
+        }else{
+          await bot.api.sendMessage(ADMIN_ID,adminText,{reply_markup:kb});
+        }
+      }catch(notifyError){
+        console.error("Could not notify admin about Mini App deposit:",notifyError.message);
+      }
     }
     res.json({ok:true,requestId:result.rows[0].id,status:"pending"});
   } catch(error) {
