@@ -22,7 +22,7 @@ header{display:none}
 .stat small{display:block;color:#cbd5e1;font-size:11px;font-style:italic;font-weight:800;margin-bottom:5px}
 .stat strong{font-size:17px;color:#fff;display:block;overflow-wrap:anywhere}
 .stat:first-child{background:#facc15;border-color:#eab308}.stat:first-child small,.stat:first-child strong{color:#503d00}
-.stat.balance{background:#16a34a;border-color:#15803d}.stat.balance small,.stat.balance strong{color:#fff}
+.stat.balance{background:#16a34a;border-color:#15803d;position:relative;padding-right:30px}.stat.balance small,.stat.balance strong{color:#fff}#balanceToggle{position:absolute;right:7px;top:7px;border:0;background:transparent;color:#fff;padding:2px;font-size:18px;line-height:1;cursor:pointer}#balance{letter-spacing:2px}
 .panel{margin-top:10px;text-align:left;background:#dce4ee;border:1px solid #bdc8d6;border-radius:22px;padding:12px}
 .panel h2{font-size:16px;margin:0 0 10px}
 .muted{color:#64748b;font-size:12px}
@@ -180,7 +180,7 @@ body{background:#0b1220;color:#f8fafc}
  <div class="stat"><small>ROOM</small><strong>VIP 💰💰</strong></div>
  <div class="stat"><small>SOLD</small><strong id="sold">0</strong></div>
  <div class="stat"><small>TIME</small><strong id="time">30s</strong></div>
- <div class="stat balance"><small>BALANCE</small><strong id="balance">0.00 ETB</strong></div>
+ <div class="stat balance"><small>BALANCE</small><button id="balanceToggle" type="button" aria-label="Show balance" aria-pressed="false">◉̸</button><strong id="balance">•••• ETB</strong></div>
 </div><div class="hidden"><span id="roundNo">—</span><span id="status">CONNECTING</span></div>
 
 <div id="login" class="panel hidden">
@@ -196,7 +196,7 @@ body{background:#0b1220;color:#f8fafc}
   <p class="muted">Choose Cartela 1–600 · Maximum 2 · 10 ETB each</p>
   <div id="cardSelection"></div>
   <p class="muted" id="selectionHint">Select an available Cartela number.</p>
-  <div class="slots"><div id="slot1">＋<small>SLOT 1 EMPTY</small></div><div id="slot2">＋<small>SLOT 2 EMPTY</small></div></div><button class="primary" id="buy" disabled>CONFIRM CARTELA · 10 ETB</button>
+  <div class="slots"><div id="slot1">＋<small>SLOT 1 EMPTY</small></div><div id="slot2">＋<small>SLOT 2 EMPTY</small></div></div><button class="primary hidden" id="buy" disabled>CONFIRM CARTELA · 10 ETB</button>
   <div id="message" class="notice">Connecting to game server…</div>
  </div>
 </section>
@@ -242,7 +242,7 @@ const tg=window.Telegram?.WebApp;
 if(tg){tg.ready();tg.expand();}
 const $=id=>document.getElementById(id);
 const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
-let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null;
+let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null,balanceVisible=false,currentBalanceText="0.00 ETB";
 const money=c=>(Number(c||0)/100).toFixed(2)+" ETB";
 function setMessage(text){const el=$("message");el.textContent=text;el.classList.toggle("hidden",!text);}
 function showScreen(name){
@@ -329,6 +329,7 @@ function renderSelection(s) {
  }
  renderSelectionSlots(s);
  const count=selectedCards.length;
+ $("buy").classList.toggle("hidden",count===0);
  $("buy").disabled=count===0||!s.round||s.round.status!=="waiting"||
   s.round.countdown<=0||owned.size+count>2;
  $("buy").textContent="CONFIRM "+count+" CARTELA(S) · "+(count*10)+" ETB";
@@ -400,7 +401,8 @@ function renderWinner(round){
 }
 function renderState(s){
  currentState=s;
- $("balance").textContent=money(s.balanceCents);
+ currentBalanceText=money(s.balanceCents);
+ $("balance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
  const r=s.round;
  const labels=$("topStats").querySelectorAll("small");
  const values=$("topStats").querySelectorAll("strong");
@@ -474,6 +476,13 @@ async function buyTicket(){
 }
 
 $("buy").addEventListener("click",buyTicket);
+ $("balanceToggle").addEventListener("click",()=>{
+  balanceVisible=!balanceVisible;
+  $("balance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
+  $("balanceToggle").textContent=balanceVisible?"◉":"◉̸";
+  $("balanceToggle").setAttribute("aria-label",balanceVisible?"Hide balance":"Show balance");
+  $("balanceToggle").setAttribute("aria-pressed",String(balanceVisible));
+ });
 if(tg?.initData){
  socket=io({auth:{initData:tg.initData},transports:["websocket","polling"]});
  socket.on("game:state",s=>{
