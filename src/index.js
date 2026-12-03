@@ -78,7 +78,7 @@ app.get("/api/wallet/history", requireTelegramUser, async (req,res) => {
 app.post("/api/payments", requireTelegramUser, async (req,res) => {
   const {kind,method,amount,payoutAccount,senderReference} = req.body || {};
   const cents = Math.round(Number(amount) * 100);
-  if (!["deposit","withdrawal"].includes(kind) || !["telebirr","cbe"].includes(method) ||
+  if (!["deposit","withdrawal"].includes(kind) || method !== "telebirr" ||
       !Number.isSafeInteger(cents) || cents < 100 || cents > 100000000) {
     return res.status(400).json({error:"Enter a valid amount (minimum 1 ETB) and payment method."});
   }
@@ -150,7 +150,7 @@ if (BOT_TOKEN) {
     .text("💳 Deposit", "wallet:deposit").text("💸 Withdrawal", "wallet:withdrawal").row()
     .text("📜 Wallet History", "wallet:history").text("💰 Balance", "wallet:balance");
   const paymentMethodMenu = () => new InlineKeyboard()
-    .text("Telebirr", "method:telebirr").text("CBE Birr", "method:cbe");
+    .text("📱 Telebirr", "method:telebirr");
   bot.command("wallet", async ctx => {
     const user = await pool.query("SELECT wallet_cents FROM users WHERE telegram_id=$1",[String(ctx.from.id)]);
     const balance = user.rows[0] ? (Number(user.rows[0].wallet_cents)/100).toFixed(2) : "0.00";
@@ -181,19 +181,19 @@ if (BOT_TOKEN) {
     }
     if (action === "deposit") {
       walletSteps.set(String(ctx.from.id), {kind:"deposit",step:"method"});
-      return ctx.reply("💳 Select Deposit Method\n\n📱 Telebirr\n🏦 CBE Birr\n\nChoose how you made the payment:",{reply_markup:paymentMethodMenu()});
+      return ctx.reply("💳 Deposit method\n\n📱 Telebirr only\n\nChoose Telebirr to continue:",{reply_markup:paymentMethodMenu()});
     }
     walletSteps.set(String(ctx.from.id), {kind:action,step:"amount"});
     return ctx.reply("💸 Withdrawal request\n\nEnter amount in ETB:");
   });
-  bot.callbackQuery(/^method:(telebirr|cbe)$/, async ctx => {
+  bot.callbackQuery(/^method:telebirr$/, async ctx => {
     const state = walletSteps.get(String(ctx.from.id));
     if (!state || state.step !== "method") return ctx.answerCallbackQuery({text:"Start a new Wallet request first."});
     state.method = ctx.match[1];
     state.step = state.kind === "withdrawal" ? "account" : "amount";
     await ctx.answerCallbackQuery();
     if (state.kind === "withdrawal") {
-      return ctx.reply("Enter the Telebirr/CBE Birr phone or account number where you want to receive the money:");
+      return ctx.reply("Enter the Telebirr phone number where you want to receive the money:");
     }
     const paymentNumber = state.method === "telebirr"
       ? (process.env.TELEBIRR_NUMBER || "0945723383")
@@ -339,7 +339,7 @@ if (BOT_TOKEN) {
   });
   bot.callbackQuery("instruction", async ctx => {
     await ctx.answerCallbackQuery();
-    await ctx.reply("📖 Victor Bingo Instructions\n\n1. Press Play Victor Bingo to open the game.\n2. Register with your Telegram account.\n3. Deposit using Telebirr or CBE Birr; admin verifies deposits.\n4. Each Cartela costs 10 ETB.\n5. Choose/buy Cartela before the 30-second countdown ends.\n6. Bingo numbers 1–75 are drawn automatically.\n7. Complete a row, column, diagonal, or four corners to win.\n8. 80% of ticket sales goes to winner(s); 20% is the house share.\n9. Withdrawals are reviewed by the admin.");
+    await ctx.reply("📖 Victor Bingo Instructions\n\n1. Press Play Victor Bingo to open the game.\n2. Register with your Telegram account.\n3. Deposit using Telebirr; admin verifies deposits.\n4. Each Cartela costs 10 ETB.\n5. Choose/buy Cartela before the 30-second countdown ends.\n6. Bingo numbers 1–75 are drawn automatically.\n7. Complete a row, column, diagonal, or four corners to win.\n8. 80% of ticket sales goes to winner(s); 20% is the house share.\n9. Withdrawals are reviewed by the admin.");
   });
   bot.callbackQuery("register", async ctx => {
     await pool.query(
