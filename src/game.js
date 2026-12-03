@@ -253,6 +253,45 @@ async function buyTickets(telegramId, requestedCardNumbers) {
   }
 }
 
+async function cancelTicket(telegramId, requestedTicketId) {
+  const ticketId = Number(requestedTicketId);
+  if (!Number.isSafeInteger(ticketId) || ticketId < 1) throw new Error("INVALID_TICKET");
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const latest = await client.query(
+      "SELECT id FROM game_rounds WHERE status='waiting' ORDER BY id DESC LIMIT 1 FOR UPDATE"
+    );
+    if (!latest.rows[0]) throw new Error("ROUND_CLOSED");
+    const ticketResult = await client.query(
+      "SELECT t.id,t.round_id,t.user_id,t.card_number FROM round_tickets t JOIN users u ON u.id=t.user_id WHERE t.id=$1 AND t.round_id=$2 AND u.telegram_id=$3 FOR UPDATE OF t",
+      [ticketId, latest.rows[0].id, String(telegramId)]
+    );
+    const ticket = ticketResult.rows[0];
+    if (!ticket) throw new Error("TICKET_NOT_FOUND");
+    const userResult = await client.query(
+      "SELECT id,wallet_cents FROM users WHERE id=$1 FOR UPDATE",
+      [ticket.user_id]
+    );
+    await client.query("DELETE FROM round_tickets WHERE id=$1", [ticket.id]);
+    await client.query(
+      "UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",
+      [TICKET_PRICE_CENTS, ticket.user_id]
+    );
+    await client.query(
+      "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'ticket_refund',$2,$3,$4)",
+      [ticket.user_id, TICKET_PRICE_CENTS, "ticket-refund-"+ticket.id, "Refund for cancelled Cartela #"+ticket.card_number]
+    );
+    await client.query("COMMIT");
+    return {balanceCents:Number(userResult.rows[0].wallet_cents)+TICKET_PRICE_CENTS};
+  } catch(error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 async function buyTicket(telegramId, requestedCardNumber = null) {
   const numbers = requestedCardNumber === null || requestedCardNumber === undefined
     ? [] : [requestedCardNumber];
@@ -353,7 +392,7 @@ async function getGameState(user) {
 }
 
 module.exports = {
-  gameTick, buyTicket, buyTickets, previewCard, getGameState,
+  gameTick, buyTicket, buyTickets, cancelTicket, previewCard, getGameState,
   TICKET_PRICE_CENTS, COUNTDOWN_SECONDS,
   BALL_INTERVAL_MS, RESULT_SECONDS, MAX_TICKETS_PER_USER
 };
