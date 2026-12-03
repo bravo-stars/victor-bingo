@@ -13,16 +13,16 @@
 body{margin:0;padding:12px 12px 0;background:#e7edf5;color:var(--ink);font-family:Arial,sans-serif}
 .wrap{max-width:760px;margin:auto}
 header{display:none}
-.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
 .stats.game-mode{grid-template-columns:repeat(3,minmax(0,1fr))}
 .stats.game-mode .balance{display:none}
 #topStats.game-mode{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;visibility:visible!important}
 #topStats.game-mode .stat{display:block!important;visibility:visible!important;opacity:1!important}
-.stat,.panel{background:#334155;border:1px solid #475569;border-radius:18px;padding:11px;text-align:center;min-width:0;box-shadow:0 3px 5px #0002}
-.stat small{display:block;color:#cbd5e1;font-size:11px;font-style:italic;font-weight:800;margin-bottom:5px}
-.stat strong{font-size:17px;color:#fff;display:block;overflow-wrap:anywhere}
+.stat,.panel{background:#334155;border:1px solid #475569;border-radius:14px;padding:7px 4px;text-align:center;min-width:0;box-shadow:0 3px 5px #0002}
+.stat small{display:block;color:#cbd5e1;font-size:9px;font-style:italic;font-weight:800;margin-bottom:3px}
+.stat strong{font-size:14px;color:#fff;display:block;overflow-wrap:anywhere}
 .stat:first-child{background:#facc15;border-color:#eab308}.stat:first-child small,.stat:first-child strong{color:#503d00}
-.stat.balance{background:#14532d;border:2px solid #16a34a;position:relative;padding:14px 48px 14px 16px;text-align:left;min-height:94px;border-radius:22px}.stat.balance small{color:#fff;font-size:13px;font-style:normal;font-weight:900;text-align:left;margin:0 0 18px}.stat.balance strong{color:#fff;text-align:left;font-size:clamp(17px,4.5vw,25px);letter-spacing:2px}#balanceToggle{position:absolute;right:12px;top:12px;border:0;background:transparent;color:#fff;padding:0;width:30px;height:30px;display:grid;place-items:center;cursor:pointer}#balanceToggle svg{width:28px;height:28px;display:block}#balance{letter-spacing:2px}
+.stat.balance{background:#14532d;border:2px solid #16a34a;position:relative;padding:8px 34px 8px 9px;text-align:left;min-height:68px;border-radius:16px}.stat.balance small{color:#fff;font-size:10px;font-style:normal;font-weight:900;text-align:left;margin:0 0 11px}.stat.balance strong{color:#fff;text-align:left;font-size:clamp(13px,3.6vw,17px);letter-spacing:1px}#balanceToggle{position:absolute;right:7px;top:7px;border:0;background:transparent;color:#fff;padding:0;width:22px;height:22px;display:grid;place-items:center;cursor:pointer}#balanceToggle svg{width:21px;height:21px;display:block}#balance{letter-spacing:1px}
 .panel{margin-top:10px;text-align:left;background:#dce4ee;border:1px solid #bdc8d6;border-radius:22px;padding:12px}
 .panel h2{font-size:16px;margin:0 0 10px}
 .muted{color:#64748b;font-size:12px}
@@ -67,7 +67,7 @@ button:disabled{opacity:.55;cursor:not-allowed}
 .modal.show{display:flex}.modal-content{width:100%;max-width:390px;background:#fff;border:2px solid #facc15;border-radius:18px;padding:23px;text-align:center;box-shadow:0 18px 60px #0005}
 .trophy{font-size:48px}.winner-name{font-size:25px;color:#2563eb;font-weight:800;margin:13px 0}.prize{font-size:27px;color:#16a34a;font-weight:800}
 .progress{height:9px;background:#e2e8f0;border-radius:20px;overflow:hidden;margin-top:16px}.progress-bar{height:100%;background:#facc15;width:100%;transition:width .8s linear}
-@media(max-width:480px){body{padding:12px 10px 0}.stats{gap:5px}.stat{padding:10px 3px}.stat strong{font-size:15px}#cardSelection{grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;max-height:calc(100dvh - 450px);min-height:260px}.card-choice{font-size:12px;padding:9px 0}#game{grid-template-columns:minmax(110px,.8fr) minmax(0,1fr);gap:7px}#game .panel:nth-child(2),#game .panel:nth-child(3){padding:7px 5px}.cell{padding:8px 0}}
+@media(max-width:480px){body{padding:8px 8px 0}.stats{gap:4px}.stat{padding:6px 3px}.stat small{font-size:8px}.stat strong{font-size:13px}#cardSelection{grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;max-height:calc(100dvh - 450px);min-height:260px}.card-choice{font-size:12px;padding:9px 0}#game{grid-template-columns:minmax(110px,.8fr) minmax(0,1fr);gap:7px}#game .panel:nth-child(2),#game .panel:nth-child(3){padding:7px 5px}.cell{padding:8px 0}}
 
 
 /* Hide the countdown inside the Cartela panel; keep the top TIME counter. */
