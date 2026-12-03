@@ -22,7 +22,7 @@ header{display:none}
 .stat small{display:block;color:#cbd5e1;font-size:11px;font-style:italic;font-weight:800;margin-bottom:5px}
 .stat strong{font-size:17px;color:#fff;display:block;overflow-wrap:anywhere}
 .stat:first-child{background:#facc15;border-color:#eab308}.stat:first-child small,.stat:first-child strong{color:#503d00}
-.stat.balance{background:#16a34a;border-color:#15803d;position:relative;padding-right:30px}.stat.balance small,.stat.balance strong{color:#fff}#balanceToggle{position:absolute;right:7px;top:7px;border:0;background:transparent;color:#fff;padding:2px;font-size:18px;line-height:1;cursor:pointer}#balance{letter-spacing:2px}
+.stat.balance{background:#14532d;border:2px solid #16a34a;position:relative;padding:14px 48px 14px 16px;text-align:left;min-height:94px;border-radius:22px}.stat.balance small{color:#fff;font-size:13px;font-style:normal;font-weight:900;text-align:left;margin:0 0 18px}.stat.balance strong{color:#fff;text-align:left;font-size:clamp(17px,4.5vw,25px);letter-spacing:2px}#balanceToggle{position:absolute;right:12px;top:12px;border:0;background:transparent;color:#fff;padding:0;width:30px;height:30px;display:grid;place-items:center;cursor:pointer}#balanceToggle svg{width:28px;height:28px;display:block}#balance{letter-spacing:2px}
 .panel{margin-top:10px;text-align:left;background:#dce4ee;border:1px solid #bdc8d6;border-radius:22px;padding:12px}
 .panel h2{font-size:16px;margin:0 0 10px}
 .muted{color:#64748b;font-size:12px}
@@ -204,7 +204,7 @@ body{background:#0b1220;color:#f8fafc}
  <div class="stat"><small>ROOM</small><strong>VIP 💰💰</strong></div>
  <div class="stat"><small>SOLD</small><strong id="sold">0</strong></div>
  <div class="stat"><small>TIME</small><strong id="time">30s</strong></div>
- <div class="stat balance"><small>BALANCE</small><button id="balanceToggle" type="button" aria-label="Show balance" aria-pressed="false">◉̸</button><strong id="balance">•••• ETB</strong></div>
+ <div class="stat balance"><small>BALANCE</small><button id="balanceToggle" type="button" aria-label="Show balance" aria-pressed="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5.2 0 9 4.6 10 7-.4 1-1.3 2.3-2.7 3.5"/><path d="M6.2 6.2C3.8 7.7 2.4 10 2 12c.5 1.2 1.8 3.2 4.1 4.8A10 10 0 0 0 12 19c1.2 0 2.3-.2 3.3-.6"/></svg></button><strong id="balance">•••• ETB</strong></div>
 </div><div class="hidden"><span id="roundNo">—</span><span id="status">CONNECTING</span></div>
 
 <div id="login" class="panel hidden">
@@ -558,7 +558,9 @@ $("sendWithdraw").addEventListener("click",async()=>{
  $("balanceToggle").addEventListener("click",()=>{
   balanceVisible=!balanceVisible;
   $("balance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
-  $("balanceToggle").textContent=balanceVisible?"◉":"◉̸";
+  $("balanceToggle").innerHTML=balanceVisible
+   ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'
+   : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 5.2A10.8 10.8 0 0 1 12 5c5.2 0 9 4.6 10 7-.4 1-1.3 2.3-2.7 3.5"/><path d="M6.2 6.2C3.8 7.7 2.4 10 2 12c.5 1.2 1.8 3.2 4.1 4.8A10 10 0 0 0 12 19c1.2 0 2.3-.2 3.3-.6"/></svg>';
   $("balanceToggle").setAttribute("aria-label",balanceVisible?"Hide balance":"Show balance");
   $("balanceToggle").setAttribute("aria-pressed",String(balanceVisible));
  });
