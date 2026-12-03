@@ -387,11 +387,16 @@ function renderSelection(s) {
    const b=document.createElement("button");
    b.className="card-choice";
    b.textContent=n;
-   if(owned.has(n)){b.classList.add("owned");b.disabled=true;}
+   if(owned.has(n)){b.classList.add("owned");b.title="Tap to cancel and refund before the game starts";}
    else if(sold.has(n)){b.classList.add("sold");b.disabled=true;}
    else if(selectedCards.includes(n)){b.classList.add("selected");}
    b.addEventListener("click",()=>{
     if(purchaseInProgress)return;
+    if(owned.has(n)){
+     const ticket=(s.tickets||[]).find(t=>Number(t.cardNumber)===n);
+     if(ticket)cancelPurchasedTicket(ticket.id,n);
+     return;
+    }
     if(owned.size>=2){
      setMessage("Maximum 2 Cartelas per round.");
      return;
@@ -526,6 +531,22 @@ async function refresh(){
    $("lobby").classList.add("hidden");$("game").classList.add("hidden");
   }else if($("message"))setMessage(e.message);
  }
+}
+async function cancelPurchasedTicket(ticketId,cardNumber){
+ if(purchaseInProgress)return;
+ purchaseInProgress=true;
+ setMessage("Cancelling Cartela #"+cardNumber+" and refunding 10 ETB…");
+ try{
+  await api("/api/tickets/"+ticketId+"/cancel",{method:"POST"});
+  selectedCards=[];
+  previewCards={};
+  selectionSignature=null;
+  setMessage("Cartela #"+cardNumber+" cancelled. 10 ETB returned to your Wallet.");
+  await refresh();
+ }catch(e){
+  setMessage(e.message);
+  if(currentState){selectionSignature=null;renderSelection(currentState);}
+ }finally{purchaseInProgress=false;}
 }
 async function buyTicket(){
  if(!selectedCards.length||purchaseInProgress)return;
