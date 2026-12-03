@@ -3,7 +3,7 @@ const { Server } = require("socket.io");
 const { Bot, InlineKeyboard, InputFile } = require("grammy");
 const { pool, testDbConnection, migrateDatabase } = require("./db");
 const { requireTelegramUser, verifyTelegramInitData } = require("./auth");
-const { gameTick, buyTickets, previewCard, getGameState } = require("./game");
+const { gameTick, buyTickets, cancelTicket, previewCard, getGameState } = require("./game");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -62,6 +62,20 @@ app.post("/api/tickets", requireTelegramUser, async (req,res) => {
       CARD_SOLD:"A selected Cartela has already been sold. Choose another one."
     };
     res.status(400).json({error:messages[error.message] || "Could not buy Cartelas."});
+  }
+});
+
+app.post("/api/tickets/:ticketId/cancel", requireTelegramUser, async (req,res) => {
+  try {
+    const result = await cancelTicket(req.victorUser.telegram_id, req.params.ticketId);
+    res.json({ok:true,balanceCents:result.balanceCents});
+  } catch(error) {
+    const messages = {
+      ROUND_CLOSED:"The game has started. Cartela can no longer be changed.",
+      TICKET_NOT_FOUND:"Cartela not found or it is not yours.",
+      INVALID_TICKET:"Invalid Cartela request."
+    };
+    res.status(400).json({error:messages[error.message] || "Could not cancel Cartela."});
   }
 });
 
