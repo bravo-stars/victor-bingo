@@ -541,7 +541,7 @@ async function cancelPurchasedTicket(ticketId,cardNumber){
   selectedCards=[];
   previewCards={};
   selectionSignature=null;
-  setMessage("Cartela #"+cardNumber+" cancelled. 10 ETB returned to your Wallet.");
+  setMessage("");
   await refresh();
  }catch(e){
   setMessage(e.message);
