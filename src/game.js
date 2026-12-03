@@ -157,6 +157,7 @@ async function drawNextBall(client, roundId) {
     const publicWinners = winners.map(({ ticket, pattern }) => ({
       name: ticket.first_name || "Player",
       cardNumber: Number(ticket.card_number),
+      card: ticket.card,
       prizeCents: each,
       pattern
     }));
