@@ -1,6 +1,6 @@
 const express = require("express");
 const { Server } = require("socket.io");
-const { Bot, InlineKeyboard } = require("grammy");
+const { Bot, InlineKeyboard, InputFile } = require("grammy");
 const { pool, testDbConnection, migrateDatabase } = require("./db");
 const { requireTelegramUser, verifyTelegramInitData } = require("./auth");
 const { gameTick, buyTickets, previewCard, getGameState } = require("./game");
@@ -11,7 +11,7 @@ const BOT_TOKEN = process.env.BOT_TOKEN;
 const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID || "");
 const BASE_URL = process.env.RENDER_EXTERNAL_URL || "https://victor-bingo.onrender.com";
 
-app.use(express.json({ limit: "32kb" }));
+app.use(express.json({ limit: "10mb" }));
 app.use(express.static("public"));
 
 app.get("/health", (req,res) => res.json({ok:true,service:"victor-bingo"}));
@@ -75,13 +75,13 @@ app.get("/api/wallet/history", requireTelegramUser, async (req,res) => {
 });
 
 app.post("/api/payments", requireTelegramUser, async (req,res) => {
-  const {kind,method,amount,payoutAccount,senderReference} = req.body || {};
+  const {kind,method,amount,payoutAccount,senderReference,proofData} = req.body || {};
   const cents = Math.round(Number(amount) * 100);
   if (!["deposit","withdrawal"].includes(kind) || method !== "telebirr" ||
       !Number.isSafeInteger(cents) || (kind === "deposit" ? cents < 2000 : cents < 10000) || cents > 100000000) {
     return res.status(400).json({error:kind === "deposit" ? "Minimum deposit is 20 ETB." : "Minimum withdrawal is 100 ETB."});
   }
-  if (kind === "withdrawal" && (!payoutAccount || String(payoutAccount).trim().length < 5)) {
+  if (kind === "deposit" && proofData && (typeof proofData!=="string" || !/^data:image\\/(png|jpe?g|webp);base64,/i.test(proofData) || proofData.length>9500000)) return res.status(400).json({error:"Attach a valid image smaller than 7 MB."});\n  if (kind === "withdrawal" && (!payoutAccount || String(payoutAccount).trim().length < 5)) {
     return res.status(400).json({error:"Enter the account or phone number for the withdrawal."});
   }
   const client = await pool.connect();
