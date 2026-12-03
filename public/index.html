@@ -279,35 +279,34 @@ body{background:#0b1220;color:#f8fafc}
  .winner-entry-head{font-size:clamp(15px,4.2vw,20px)}
 }
 
-/* Enlarge lobby VIP, SOLD, TIME and BALANCE stat cards. */
+/* Reduce VIP, SOLD, TIME and BALANCE lobby stat card sizes. */
 #topStats:not(.game-mode) .stat{
-  min-height:82px;
-  padding:11px 7px;
-  border-radius:17px;
+  min-height:60px;
+  padding:6px 4px;
+  border-radius:13px;
 }
 #topStats:not(.game-mode) .stat small{
-  font-size:12px;
-  margin-bottom:6px;
-  letter-spacing:.35px;
+  font-size:9px;
+  margin-bottom:3px;
+  letter-spacing:0;
 }
 #topStats:not(.game-mode) .stat strong{
-  font-size:clamp(17px,4.4vw,22px);
+  font-size:clamp(13px,3.5vw,17px);
 }
 #topStats:not(.game-mode) .stat.balance{
-  min-height:82px;
-  padding:11px 36px 11px 10px;
+  min-height:60px;
+  padding:7px 30px 7px 8px;
 }
-#topStats:not(.game-mode) .stat.balance small{font-size:12px;margin-bottom:9px}
-#topStats:not(.game-mode) .stat.balance strong{font-size:clamp(16px,4vw,20px)}
+#topStats:not(.game-mode) .stat.balance small{font-size:9px;margin-bottom:6px}
+#topStats:not(.game-mode) .stat.balance strong{font-size:clamp(12px,3.2vw,16px)}
 @media(max-width:480px){
-  #topStats:not(.game-mode) .stat{min-height:76px;padding:10px 5px}
-  #topStats:not(.game-mode) .stat small{font-size:10px;margin-bottom:5px}
-  #topStats:not(.game-mode) .stat strong{font-size:clamp(15px,4.2vw,19px)}
-  #topStats:not(.game-mode) .stat.balance{min-height:76px;padding:10px 32px 10px 8px}
-  #topStats:not(.game-mode) .stat.balance small{font-size:10px;margin-bottom:8px}
-  #topStats:not(.game-mode) .stat.balance strong{font-size:clamp(14px,3.8vw,18px)}
+  #topStats:not(.game-mode) .stat{min-height:56px;padding:6px 3px}
+  #topStats:not(.game-mode) .stat small{font-size:8px;margin-bottom:3px}
+  #topStats:not(.game-mode) .stat strong{font-size:clamp(12px,3.3vw,15px)}
+  #topStats:not(.game-mode) .stat.balance{min-height:56px;padding:6px 28px 6px 7px}
+  #topStats:not(.game-mode) .stat.balance small{font-size:8px;margin-bottom:5px}
+  #topStats:not(.game-mode) .stat.balance strong{font-size:clamp(11px,3vw,14px)}
 }
-
 </style>
 </head>
 <body>
