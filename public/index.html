@@ -278,6 +278,36 @@ body{background:#0b1220;color:#f8fafc}
  .winner-pool{padding:14px 9px;margin:14px auto 16px}
  .winner-entry-head{font-size:clamp(15px,4.2vw,20px)}
 }
+
+/* Enlarge lobby VIP, SOLD, TIME and BALANCE stat cards. */
+#topStats:not(.game-mode) .stat{
+  min-height:82px;
+  padding:11px 7px;
+  border-radius:17px;
+}
+#topStats:not(.game-mode) .stat small{
+  font-size:12px;
+  margin-bottom:6px;
+  letter-spacing:.35px;
+}
+#topStats:not(.game-mode) .stat strong{
+  font-size:clamp(17px,4.4vw,22px);
+}
+#topStats:not(.game-mode) .stat.balance{
+  min-height:82px;
+  padding:11px 36px 11px 10px;
+}
+#topStats:not(.game-mode) .stat.balance small{font-size:12px;margin-bottom:9px}
+#topStats:not(.game-mode) .stat.balance strong{font-size:clamp(16px,4vw,20px)}
+@media(max-width:480px){
+  #topStats:not(.game-mode) .stat{min-height:76px;padding:10px 5px}
+  #topStats:not(.game-mode) .stat small{font-size:10px;margin-bottom:5px}
+  #topStats:not(.game-mode) .stat strong{font-size:clamp(15px,4.2vw,19px)}
+  #topStats:not(.game-mode) .stat.balance{min-height:76px;padding:10px 32px 10px 8px}
+  #topStats:not(.game-mode) .stat.balance small{font-size:10px;margin-bottom:8px}
+  #topStats:not(.game-mode) .stat.balance strong{font-size:clamp(14px,3.8vw,18px)}
+}
+
 </style>
 </head>
 <body>
