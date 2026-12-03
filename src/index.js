@@ -81,6 +81,7 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
       !Number.isSafeInteger(cents) || (kind === "deposit" ? cents < 2000 : cents < 10000) || cents > 100000000) {
     return res.status(400).json({error:kind === "deposit" ? "Minimum deposit is 20 ETB." : "Minimum withdrawal is 100 ETB."});
   }
+  if (kind === "deposit" && !proofData && !String(senderReference || "").trim()) return res.status(400).json({error:"Enter your Telebirr transaction ID/SMS or attach a payment screenshot."});
   if (kind === "deposit" && proofData && (typeof proofData!=="string" || !/^data:image\/(png|jpe?g|webp);base64,/i.test(proofData) || proofData.length>9500000)) return res.status(400).json({error:"Attach a valid image smaller than 7 MB."});
   if (kind === "withdrawal" && (!payoutAccount || String(payoutAccount).trim().length < 5)) {
     return res.status(400).json({error:"Enter the account or phone number for the withdrawal."});
@@ -104,13 +105,15 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
       );
     }
     await client.query("COMMIT");
-    if(kind==="deposit" && bot && ADMIN_ID){
+    if(kind==="deposit"){
+      if(!bot || !ADMIN_ID) throw new Error("Admin notification is not configured. Please contact support.");
       const requestId=result.rows[0].id;
       const kb=new InlineKeyboard().text("✅ Approve","payment:approve:"+requestId).text("❌ Reject","payment:reject:"+requestId);
-      const adminText="📥 NEW DEPOSIT REQUEST #"+requestId+"\\nUser: "+req.victorUser.telegram_id+"\\nAmount: "+amount+" ETB\\nMethod: Telebirr\\nTransaction ID/SMS: "+(senderReference?String(senderReference).trim():"Not provided")+(proofData?"\\nPayment screenshot attached.":"\\nNo screenshot attached.");
+      const adminText="📥 NEW DEPOSIT REQUEST #"+requestId+"\nUser Telegram ID: "+req.victorUser.telegram_id+"\nAmount: "+amount+" ETB\nMethod: Telebirr\nTransaction ID/SMS: "+(senderReference?String(senderReference).trim():"Not provided")+(proofData?"\nPayment screenshot attached.":"\nNo screenshot attached.");
       try{
         if(proofData){
-          const match=proofData.match(/^data:(image\\/(?:png|jpe?g|webp));base64,(.+)$/i);
+          const match=proofData.match(/^data:(image\/(?:png|jpe?g|webp));base64,(.+)$/i);
+          if(!match) throw new Error("Invalid payment screenshot data.");
           const buffer=Buffer.from(match[2],"base64");
           const sent=await bot.api.sendPhoto(ADMIN_ID,new InputFile(buffer,"payment-proof"),{caption:adminText,reply_markup:kb});
           const photoId=sent.photo?.[sent.photo.length-1]?.file_id;
@@ -119,7 +122,8 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
           await bot.api.sendMessage(ADMIN_ID,adminText,{reply_markup:kb});
         }
       }catch(notifyError){
-        console.error("Could not notify admin about Mini App deposit:",notifyError.message);
+        console.error("Could not notify admin about Mini App deposit:",notifyError);
+        throw new Error("Your request was saved, but admin notification failed. Please contact support with request #"+requestId+".");
       }
     }
     res.json({ok:true,requestId:result.rows[0].id,status:"pending"});
