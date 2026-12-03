@@ -81,7 +81,7 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
       !Number.isSafeInteger(cents) || (kind === "deposit" ? cents < 2000 : cents < 10000) || cents > 100000000) {
     return res.status(400).json({error:kind === "deposit" ? "Minimum deposit is 20 ETB." : "Minimum withdrawal is 100 ETB."});
   }
-  if (kind === "deposit" && proofData && (typeof proofData!=="string" || !/^data:image\\/(png|jpe?g|webp);base64,/i.test(proofData) || proofData.length>9500000)) return res.status(400).json({error:"Attach a valid image smaller than 7 MB."});
+  if (kind === "deposit" && proofData && (typeof proofData!=="string" || !/^data:image\/(png|jpe?g|webp);base64,/i.test(proofData) || proofData.length>9500000)) return res.status(400).json({error:"Attach a valid image smaller than 7 MB."});
   if (kind === "withdrawal" && (!payoutAccount || String(payoutAccount).trim().length < 5)) {
     return res.status(400).json({error:"Enter the account or phone number for the withdrawal."});
   }
@@ -106,7 +106,7 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
     await client.query("COMMIT");
     if(kind==="deposit" && proofData && bot && ADMIN_ID){
       try{
-        const match=proofData.match(/^data:(image\\/(?:png|jpe?g|webp));base64,(.+)$/i);
+        const match=proofData.match(/^data:(image\/(?:png|jpe?g|webp));base64,(.+)$/i);
         const buffer=Buffer.from(match[2],"base64");
         const sent=await bot.api.sendPhoto(ADMIN_ID,new InputFile(buffer,"payment-proof"));
         const photoId=sent.photo?.[sent.photo.length-1]?.file_id;
