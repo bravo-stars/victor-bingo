@@ -393,6 +393,19 @@ if (BOT_TOKEN) {
     .text("📥 Pending Payments", "admin:pending").row()
     .text("🏆 Winners", "admin:winners").row()
     .text("💳 Transactions", "admin:transactions");
+  const adminTable = (title, headers, rows) => {
+    const clean = value => String(value ?? "—").replace(/[&<>]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[ch])).replace(/\s+/g," ").trim();
+    const widths = headers.map((h,i) => Math.min(18,Math.max(String(h).length,...rows.map(row => clean(row[i]).length))));
+    const fit = (value,i) => {
+      const s=clean(value);
+      return s.length>widths[i] ? s.slice(0,Math.max(1,widths[i]-1))+"…" : s.padEnd(widths[i]);
+    };
+    const line = values => "│ "+values.map((v,i)=>fit(v,i)).join(" │ ")+" │";
+    const rule = "├─"+widths.map(w=>"─".repeat(w)).join("─┼─")+"─┤";
+    const top = "┌─"+widths.map(w=>"─".repeat(w)).join("─┬─")+"─┐";
+    const bottom = "└─"+widths.map(w=>"─".repeat(w)).join("─┴─")+"─┘";
+    return "<b>"+clean(title)+"</b>\n<pre>"+top+"\n"+line(headers)+"\n"+rule+"\n"+rows.map(line).join("\n")+"\n"+bottom+"</pre>";
+  };
   const isAdmin = ctx => ADMIN_ID && String(ctx.from.id) === ADMIN_ID;
   bot.command("admin", async ctx => {
     if (!isAdmin(ctx)) return ctx.reply("⛔ Admin access denied.");
@@ -411,31 +424,33 @@ if (BOT_TOKEN) {
           pool.query("SELECT id,status,prize_pool_cents,house_cents FROM game_rounds ORDER BY id DESC LIMIT 1"),
           pool.query("SELECT COUNT(*)::int AS n,COALESCE(SUM(amount_cents),0)::bigint AS total FROM wallet_transactions WHERE type='ticket_purchase'")
         ]);
-        const paymentLines = payments.rows.map(x => x.kind.toUpperCase()+" "+x.status+": "+x.n+" ("+(Number(x.total)/100).toFixed(2)+" ETB)");
         const rr = round.rows[0];
-        return ctx.reply("📊 ADMIN DASHBOARD\n\n👥 Players: "+users.rows[0].n+
-          "\n💰 Total Wallets: "+(Number(wallet.rows[0].n)/100).toFixed(2)+" ETB"+
-          "\n🎟 Ticket sales: "+sales.rows[0].n+" · "+(Number(sales.rows[0].total)/100).toFixed(2)+" ETB"+
-          "\n🎮 Current round: "+(rr ? "#"+rr.id+" · "+rr.status : "Not started")+
-          "\n🏆 Last prize pool: "+(rr ? (Number(rr.prize_pool_cents)/100).toFixed(2) : "0.00")+" ETB"+
-          "\n🏠 Last house share: "+(rr ? (Number(rr.house_cents)/100).toFixed(2) : "0.00")+" ETB"+
-          "\n\n💳 Payment summary\n"+(paymentLines.join("\n") || "No payment requests."),
-          {reply_markup:adminMenu()});
+        const rows = [
+          ["Players",users.rows[0].n],
+          ["Total Wallets",(Number(wallet.rows[0].n)/100).toFixed(2)+" ETB"],
+          ["Tickets Sold",sales.rows[0].n],
+          ["Ticket Sales",(Number(sales.rows[0].total)/100).toFixed(2)+" ETB"],
+          ["Current Round",rr ? "#"+rr.id+" "+rr.status : "Not started"],
+          ["Prize Pool",rr ? (Number(rr.prize_pool_cents)/100).toFixed(2)+" ETB" : "0.00 ETB"],
+          ["House Share",rr ? (Number(rr.house_cents)/100).toFixed(2)+" ETB" : "0.00 ETB"],
+          ...payments.rows.map(x=>[x.kind+" "+x.status,x.n+" · "+(Number(x.total)/100).toFixed(2)+" ETB"])
+        ];
+        return ctx.reply(adminTable("📊 ADMIN DASHBOARD",["ITEM","VALUE"],rows),{parse_mode:"HTML",reply_markup:adminMenu()});
       }
       if (page === "pending") {
         const result = await pool.query("SELECT p.id,p.kind,p.method,p.amount_cents,p.sender_reference,p.payout_account,p.proof_file_id,u.telegram_id,u.first_name FROM payment_requests p JOIN users u ON u.id=p.user_id WHERE p.status='pending' ORDER BY p.id LIMIT 20");
         if (!result.rows.length) return ctx.reply("✅ No pending payment requests.",{reply_markup:adminMenu()});
         for (const p of result.rows) {
-          const msg = "📥 REQUEST #"+p.id+" · "+p.kind.toUpperCase()+
-            "\nPlayer: "+(p.first_name || "Player")+" · "+p.telegram_id+
-            "\nMethod: "+p.method.toUpperCase()+
-            "\nAmount: "+(Number(p.amount_cents)/100).toFixed(2)+" ETB"+
-            (p.sender_reference ? "\nReference: "+p.sender_reference : "")+
-            (p.payout_account ? "\nPayout account: "+p.payout_account : "")+
-            (p.proof_file_id ? "\n📷 Payment screenshot attached" : "");
+          const msg = adminTable("📥 PAYMENT REQUEST #"+p.id,["FIELD","DETAIL"],[
+            ["Type",p.kind.toUpperCase()],["Player",p.first_name || "Player"],
+            ["Telegram ID",p.telegram_id],["Method",p.method.toUpperCase()],
+            ["Amount",(Number(p.amount_cents)/100).toFixed(2)+" ETB"],
+            ["Reference",p.sender_reference || "—"],["Payout",p.payout_account || "—"],
+            ["Screenshot",p.proof_file_id ? "Attached" : "No"]
+          ]);
           const kb = new InlineKeyboard().text("✅ Approve","payment:approve:"+p.id).text("❌ Reject","payment:reject:"+p.id);
-          if (p.proof_file_id) await bot.api.sendPhoto(ctx.chat.id,p.proof_file_id,{caption:msg,reply_markup:kb});
-          else await ctx.reply(msg,{reply_markup:kb});
+          if (p.proof_file_id) await bot.api.sendPhoto(ctx.chat.id,p.proof_file_id,{caption:msg,parse_mode:"HTML",reply_markup:kb});
+          else await ctx.reply(msg,{parse_mode:"HTML",reply_markup:kb});
         }
         return;
       }
@@ -449,16 +464,16 @@ if (BOT_TOKEN) {
       }
       if (page === "winners") {
         const result = await pool.query("SELECT id,winners,prize_pool_cents,house_cents,completed_at FROM game_rounds WHERE status='completed' AND winners <> '[]'::jsonb ORDER BY id DESC LIMIT 10");
-        const lines = result.rows.flatMap(r => (r.winners || []).map(w =>
-          "🏆 Round #"+r.id+" · "+(w.name || "Player")+" · Cartela #"+w.cardNumber+
-          "\nPrize: "+(Number(w.prizeCents || 0)/100).toFixed(2)+" ETB · "+(w.pattern || "Bingo")+
-          "\nHouse: "+(Number(r.house_cents || 0)/100).toFixed(2)+" ETB"));
-        return ctx.reply("🏆 RECENT WINNERS\n\n"+(lines.join("\n\n") || "No winners recorded yet."),{reply_markup:adminMenu()});
+        const rows = result.rows.flatMap(r => (r.winners || []).map(w =>
+          ["#"+r.id,w.name || "Player","#"+w.cardNumber,(Number(w.prizeCents || 0)/100).toFixed(2)+" ETB",w.pattern || "Bingo"]));
+        return ctx.reply(rows.length ? adminTable("🏆 RECENT WINNERS",["ROUND","PLAYER","CARD","PRIZE","PATTERN"],rows) : "No winners recorded yet.",{parse_mode:"HTML",reply_markup:adminMenu()});
       }
       const result = await pool.query("SELECT w.type,w.amount_cents,w.reference,w.note,w.created_at,u.telegram_id,u.first_name FROM wallet_transactions w JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 20");
-      const lines = result.rows.map(x => (Number(x.amount_cents)>=0?"+":"")+(Number(x.amount_cents)/100).toFixed(2)+" ETB · "+x.type+
-        "\n"+(x.first_name || "Player")+" ("+x.telegram_id+")"+(x.note ? " · "+x.note : ""));
-      return ctx.reply("💳 RECENT WALLET TRANSACTIONS\n\n"+(lines.join("\n\n") || "No transactions yet."),{reply_markup:adminMenu()});
+      const rows = result.rows.map(x => [
+        (Number(x.amount_cents)>=0?"+":"")+(Number(x.amount_cents)/100).toFixed(2)+" ETB",
+        x.type,x.first_name || "Player",x.telegram_id
+      ]);
+      return ctx.reply(rows.length ? adminTable("💳 RECENT WALLET TRANSACTIONS",["AMOUNT","TYPE","PLAYER","TELEGRAM ID"],rows) : "No transactions yet.",{parse_mode:"HTML",reply_markup:adminMenu()});
     } catch(error) {
       console.error("Admin panel error:",error);
       return ctx.reply("❌ Could not load this Admin Panel section. Please try again.");
