@@ -418,6 +418,27 @@ body{background:#0b1220;color:#f8fafc}
  .next-round-label{font-size:11px;padding:7px}
 }
 
+
+/* Final winner popup layout: match reference hierarchy and keep VIP palette. */
+#winnerModal .winner-card{max-width:430px;padding:15px 12px 13px;background:#f8fafc;color:#172338}
+#winnerModal #winnerTitle{color:#172338;margin:8px 0 10px}
+.winner-topline{color:#b91c1c}
+.winner-pool{order:0;margin:8px auto 13px;max-width:270px}
+.winner-entries{display:flex;flex-direction:column;gap:2px}
+.winner-entry{margin:8px auto 10px;width:100%;max-width:365px;padding:11px 10px 10px}
+.winner-entry-head{margin-bottom:9px}
+.winner-entry-prize,.house-share{display:none!important}
+.winner-letters span:nth-child(1){background:#2563eb;color:#fff}
+.winner-letters span:nth-child(2){background:#dc2626;color:#fff}
+.winner-letters span:nth-child(3){background:#eab308;color:#172338}
+.winner-letters span:nth-child(4){background:#15803d;color:#fff}
+.winner-letters span:nth-child(5){background:#6d28d9;color:#fff}
+@media(max-width:480px){
+ #winnerModal .winner-card{max-width:410px;padding:13px 9px 11px}
+ .winner-pool{margin:7px auto 10px}
+ .winner-entry{margin:7px auto 9px}
+}
+
 </style>
 </head>
 <body>
@@ -505,8 +526,8 @@ body{background:#0b1220;color:#f8fafc}
  <div class="modal-content winner-card">
   <div class="winner-topline"><strong id="winnerRank">1 አሸናፊ</strong><strong class="winner-total"><span id="winnerPrizeTop">0.00</span> <small>ETB</small></strong></div>
   <h2 id="winnerTitle">BINGO WINNER!</h2>
-  <div id="winnerRows" class="winner-entries"></div>
   <div class="winner-pool"><small>TOTAL PRIZE POOL</small><strong id="winnerPrize">0.00 ETB</strong></div>
+  <div id="winnerRows" class="winner-entries"></div>
   <p class="muted house-share" id="houseShare"></p>
   <div class="next-round-label">NEXT ROUND: <strong id="winnerCountdown">10</strong>S</div>
   <div class="progress"><div class="progress-bar" id="progressBar"></div></div>
