@@ -178,7 +178,7 @@ body{background:#0b1220;color:#f8fafc}
 .wallet-modal.show{display:flex}.wallet-dialog{position:relative;width:100%;max-width:560px;max-height:88dvh;overflow:auto;background:#172338;border:1px solid #34445e;border-radius:28px;padding:22px 16px;color:#f8fafc;box-shadow:0 15px 45px #0008}
 .wallet-dialog h2{text-align:center;color:#facc15;font-size:25px;margin:8px 0 24px}
 .wallet-close{position:absolute;right:14px;top:12px;background:#26364e;color:white;border-radius:50%;font-size:23px;width:40px;height:40px;padding:0}
-.payment-method{border:4px solid #22c55e;background:#03130e;border-radius:30px;min-height:210px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0;margin-bottom:18px;overflow:hidden}.payment-method img{width:130px;height:188px;object-fit:contain;display:block}
+.payment-method{border:4px solid #22c55e;background:#03130e;border-radius:30px;min-height:210px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:0;margin-bottom:18px;overflow:hidden}.telebirr-mark{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px}.telebirr-mark svg{width:130px;height:130px;display:block}.telebirr-mark strong{font-size:22px;color:#fff}
 .payment-method strong{font-size:22px;color:#fff}.payment-proof{text-align:center;margin:14px 0 4px}.payment-proof>span{display:block;color:#94a3b8;font-weight:800;margin-bottom:12px}.proof-picker{display:block;border:2px dashed #64748b;border-radius:18px;padding:18px 10px;color:#e2e8f0;font-weight:900;cursor:pointer;background:#111c2e}.payment-proof small{display:block;color:#94a3b8;margin-top:8px;overflow-wrap:anywhere}
 .wallet-step{background:#202d42;border-radius:22px;padding:18px 14px;margin:14px 0}
 .wallet-step h3{font-size:15px;margin:0 0 15px;color:#f1f5f9}
@@ -193,7 +193,7 @@ body{background:#0b1220;color:#f8fafc}
 .withdraw-submit{background:#facc15;color:#302500}
 .available-balance{background:#14532d;border:2px solid #16a34a;border-radius:18px;padding:20px 14px;margin:12px 0;font-weight:800;display:flex;justify-content:space-between;gap:8px}
 .wallet-feedback{color:#facc15;text-align:center;font-weight:700;min-height:20px}
-@media(max-width:420px){.wallet-dialog{padding:18px 12px}.payment-method{min-height:190px}.payment-method img{width:118px;height:168px}.wallet-step{padding:15px 12px}}
+@media(max-width:420px){.wallet-dialog{padding:18px 12px}.payment-method{min-height:190px}.telebirr-mark svg{width:118px;height:118px}.wallet-step{padding:15px 12px}}
 </style>
 </head>
 <body>
@@ -251,7 +251,7 @@ body{background:#0b1220;color:#f8fafc}
  <div class="wallet-dialog">
   <button class="wallet-close" type="button" data-close="depositModal">×</button>
   <h2>DEPOSIT</h2>
-  <div class="payment-method"><img src="/telebirr-logo.jpg" alt="Telebirr" /></div>
+  <div class="telebirr-mark"><svg viewBox="0 0 180 180" role="img" aria-label="Telebirr"><rect x="4" y="4" width="172" height="172" rx="32" fill="#fff"/><path d="M96 20 C91 20 87 25 87 33 L87 76 C87 87 95 95 107 95 L151 95 C158 95 162 91 162 85 C162 79 158 76 151 76 L116 76 C101 76 96 67 96 52 Z" fill="#0874bd"/><path d="M18 84 C18 77 23 72 31 72 L75 72 C84 72 89 78 88 87 L82 133 C81 141 75 145 68 140 C56 131 51 117 43 106 C37 98 28 96 22 96 C19 94 18 90 18 84Z" fill="#0874bd"/><path d="M94 82 L160 82 C168 82 170 91 162 96 L126 96 C103 96 91 111 89 132 C87 151 100 164 119 164 C146 164 162 145 162 122 C162 108 154 99 142 99 C130 99 122 108 122 119 C122 127 127 132 135 132" fill="none" stroke="#0874bd" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Telebirr</strong></div>
   <section class="wallet-step"><h3>① Send money by Telebirr to</h3><div class="account-number"><strong>0945723383</strong><button type="button" id="copyTelebirr">COPY</button></div></section>
   <section class="wallet-step"><h3>② Confirm your payment</h3>
    <label>Amount sent (ETB)</label><input id="depositAmount" type="number" min="20" placeholder="Minimum 20" />
@@ -267,7 +267,7 @@ body{background:#0b1220;color:#f8fafc}
  <div class="wallet-dialog">
   <button class="wallet-close" type="button" data-close="withdrawModal">×</button>
   <h2>WITHDRAW</h2>
-  <div class="payment-method">📱<strong>Telebirr</strong></div>
+  <div class="telebirr-mark"><svg viewBox="0 0 180 180" role="img" aria-label="Telebirr"><rect x="4" y="4" width="172" height="172" rx="32" fill="#fff"/><path d="M96 20 C91 20 87 25 87 33 L87 76 C87 87 95 95 107 95 L151 95 C158 95 162 91 162 85 C162 79 158 76 151 76 L116 76 C101 76 96 67 96 52 Z" fill="#0874bd"/><path d="M18 84 C18 77 23 72 31 72 L75 72 C84 72 89 78 88 87 L82 133 C81 141 75 145 68 140 C56 131 51 117 43 106 C37 98 28 96 22 96 C19 94 18 90 18 84Z" fill="#0874bd"/><path d="M94 82 L160 82 C168 82 170 91 162 96 L126 96 C103 96 91 111 89 132 C87 151 100 164 119 164 C146 164 162 145 162 122 C162 108 154 99 142 99 C130 99 122 108 122 119 C122 127 127 132 135 132" fill="none" stroke="#0874bd" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/></svg><strong>Telebirr</strong></div>
   <div class="available-balance">Available balance <strong id="withdrawBalance">•••• ETB</strong></div>
   <section class="wallet-step"><label>Amount to withdraw (ETB)</label><input id="withdrawAmount" type="number" min="100" placeholder="Minimum 100" />
    <label>Telebirr phone number to receive the money</label><input id="withdrawPhone" type="tel" placeholder="09XXXXXXXX" />
