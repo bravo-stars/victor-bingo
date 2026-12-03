@@ -9,6 +9,7 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN;
 const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID || "");
+let bot = null;
 const BASE_URL = process.env.RENDER_EXTERNAL_URL || "https://victor-bingo.onrender.com";
 
 app.use(express.json({ limit: "10mb" }));
@@ -165,7 +166,7 @@ async function reviewPayment(requestId, action, adminId) {
 }
 
 if (BOT_TOKEN) {
-  const bot = new Bot(BOT_TOKEN);
+  bot = new Bot(BOT_TOKEN);
   const walletSteps = new Map();
   const adminSteps = new Map();
   const walletMenu = () => new InlineKeyboard()
