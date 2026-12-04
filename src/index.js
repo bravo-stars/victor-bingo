@@ -3,7 +3,7 @@ const { Server } = require("socket.io");
 const { Bot, InlineKeyboard, InputFile } = require("grammy");
 const { pool, testDbConnection, migrateDatabase } = require("./db");
 const { requireTelegramUser, verifyTelegramInitData } = require("./auth");
-const { gameTick, buyTickets, cancelTicket, previewCard, getGameState } = require("./game");
+const { gameTick, buyTickets, cancelTicket, previewCard, getGameState, claimBingo } = require("./game");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -62,6 +62,20 @@ app.post("/api/tickets", requireTelegramUser, async (req,res) => {
       CARD_SOLD:"A selected Cartela has already been sold. Choose another one."
     };
     res.status(400).json({error:messages[error.message] || "Could not buy Cartelas."});
+  }
+});
+
+app.post("/api/bingo/claim", requireTelegramUser, async (req,res) => {
+  try {
+    const result = await claimBingo(req.victorUser.telegram_id);
+    res.json(result);
+  } catch(error) {
+    const messages = {
+      ROUND_CLOSED:"This round is no longer accepting BINGO claims.",
+      USER_NOT_FOUND:"Player account not found.",
+      NOT_WINNER:"You are not the winner yet. Check your Cartela and called numbers."
+    };
+    res.status(400).json({error:messages[error.message]||"Could not verify your BINGO claim."});
   }
 });
 
