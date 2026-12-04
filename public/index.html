@@ -503,7 +503,7 @@ body{background:#0b1220;color:#f8fafc}
  <div class="panel">
   <h2>MY CARTELAS</h2>
   <div class="auto-marking-control"><div><strong>AUTO MARKING</strong><small id="autoMarkingStatus">OFF · Mark numbers manually</small></div><label class="auto-marking-switch" aria-label="Toggle automatic marking"><input id="autoMarkingToggle" type="checkbox"><span class="auto-marking-slider"></span></label></div>
-  <div id="tickets"><p class="muted">No Cartela purchased in this round.</p></div><p class="manual-marking-note" id="manualMarkingNote">AUTO MARKING OFF: Tap called numbers on your Cartela to mark them. Press BINGO! when you complete a winning pattern.</p><button class="bingo-claim-button" id="claimBingoButton" type="button">BINGO!</button>
+  <div id="tickets"><p class="muted">No Cartela purchased in this round.</p></div><p class="manual-marking-note" id="manualMarkingNote">AUTO MARKING OFF: Tap called numbers on your Cartela to mark them. Press the blue BINGO! on your Cartela to claim.</p>
  </div>
 </section>
 </div>
@@ -705,7 +705,11 @@ function renderTickets(s){
    grid.appendChild(cell);
   });
   const footer=document.createElement("div");footer.className="ticket-footer";
-  footer.innerHTML="<strong>BINGO!</strong><small>#"+ticket.cardNumber+"</small>";
+  footer.innerHTML="<strong role=\"button\" tabindex=\"0\" aria-label=\"Claim BINGO for Cartela #"+ticket.cardNumber+"\">BINGO!</strong><small>#"+ticket.cardNumber+"</small>";
+  const bingoText=footer.querySelector("strong");
+  bingoText.style.cursor="pointer";
+  bingoText.addEventListener("click",()=>claimBingoFromCard(bingoText));
+  bingoText.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();claimBingoFromCard(bingoText);}});
   wrap.append(title,grid,footer);box.appendChild(wrap);
  });
 }
@@ -850,10 +854,9 @@ $("autoMarkingToggle").addEventListener("change",()=>{
  if(currentState?.round?.status==="drawing")renderTickets(currentState);
 });
 syncAutoMarkingControl();
-$("claimBingoButton").addEventListener("click",async()=>{
- const button=$("claimBingoButton");
- if(button.disabled)return;
- button.disabled=true;button.textContent="CHECKING…";
+async function claimBingoFromCard(button){
+ if(button.dataset.checking==="true")return;
+ button.dataset.checking="true";button.textContent="CHECKING…";
  try{
   const result=await api("/api/bingo/claim",{method:"POST",body:JSON.stringify({})});
   setMessage("BINGO VERIFIED! Cartela #"+result.cardNumber+" · Prize "+money(result.prizeCents));
@@ -861,9 +864,9 @@ $("claimBingoButton").addEventListener("click",async()=>{
  }catch(e){
   setMessage(e.message);
  }finally{
-  button.disabled=false;button.textContent="BINGO!";
+  button.dataset.checking="false";button.textContent="BINGO!";
  }
-});
+}
 function walletModal(id){$(id).classList.add("show");}
 document.getElementById("openDeposit").addEventListener("click",()=>walletModal("depositModal"));
 document.getElementById("openWithdraw").addEventListener("click",()=>{walletModal("withdrawModal");$("withdrawBalance").textContent=currentBalanceText;});
