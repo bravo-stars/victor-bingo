@@ -123,54 +123,77 @@ async function drawNextBall(client, roundId) {
   );
   await client.query("UPDATE game_rounds SET last_ball_at=NOW() WHERE id=$1", [roundId]);
 
-  const balls = new Set([...used, number]);
-  const tickets = await client.query(
-    "SELECT t.id,t.card_number,t.card,t.user_id,u.telegram_id,u.first_name FROM round_tickets t JOIN users u ON u.id=t.user_id WHERE t.round_id=$1 ORDER BY t.id",
-    [roundId]
-  );
-  const winners = tickets.rows
-    .map(t => ({ ticket: t, pattern: winningPattern(t.card, balls) }))
-    .filter(x => x.pattern);
-
-  if (winners.length) {
-    const sold = await client.query(
-      "SELECT COUNT(*)::int AS n FROM round_tickets WHERE round_id=$1",
-      [roundId]
-    );
-    const poolCents = Number(sold.rows[0].n) * TICKET_PRICE_CENTS;
-    const winnerFund = Math.floor(poolCents * 0.80);
-    const each = Math.floor(winnerFund / winners.length);
-    const totalPaid = each * winners.length;
-
-    for (const { ticket } of winners) {
-      await client.query(
-        "UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",
-        [each, ticket.user_id]
-      );
-      await client.query(
-        "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'prize',$2,$3,$4) ON CONFLICT(reference) DO NOTHING",
-        [ticket.user_id, each, `round-${roundId}-ticket-${ticket.id}`,
-          `Prize for Cartela #${ticket.card_number}`]
-      );
-    }
-
-    const publicWinners = winners.map(({ ticket, pattern }) => ({
-      name: ticket.first_name || "Player",
-      cardNumber: Number(ticket.card_number),
-      card: ticket.card,
-      prizeCents: each,
-      pattern
-    }));
-
-    await client.query(
-      "UPDATE game_rounds SET status='completed',winners=$2::jsonb,prize_pool_cents=$3,house_cents=$4,display_until=NOW()+($5 * INTERVAL '1 second'),completed_at=NOW() WHERE id=$1",
-      [roundId, JSON.stringify(publicWinners), poolCents, poolCents - totalPaid, RESULT_SECONDS]
-    );
-  } else if (used.size + 1 >= 75) {
+  // In manual mode, drawing continues until a player presses BINGO.
+  if (used.size + 1 >= 75) {
     await client.query(
       "UPDATE game_rounds SET status='completed',winners='[]'::jsonb,display_until=NOW()+($2 * INTERVAL '1 second'),completed_at=NOW() WHERE id=$1",
       [roundId, RESULT_SECONDS]
     );
+  }
+}
+
+async function claimBingo(telegramId) {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    await client.query("SELECT pg_advisory_xact_lock(782341)");
+    const roundResult = await client.query(
+      "SELECT * FROM game_rounds WHERE status='drawing' ORDER BY id DESC LIMIT 1 FOR UPDATE"
+    );
+    const round = roundResult.rows[0];
+    if (!round) throw new Error("ROUND_CLOSED");
+
+    const userResult = await client.query(
+      "SELECT id,first_name FROM users WHERE telegram_id=$1 FOR UPDATE",
+      [String(telegramId)]
+    );
+    const user = userResult.rows[0];
+    if (!user) throw new Error("USER_NOT_FOUND");
+
+    const ballsResult = await client.query(
+      "SELECT number FROM drawn_balls WHERE round_id=$1 ORDER BY draw_order",
+      [round.id]
+    );
+    const called = new Set(ballsResult.rows.map(row => Number(row.number)));
+    const ticketResult = await client.query(
+      "SELECT id,card_number,card FROM round_tickets WHERE round_id=$1 AND user_id=$2 ORDER BY id",
+      [round.id,user.id]
+    );
+    const winningTicket = ticketResult.rows.find(ticket => winningPattern(ticket.card,called));
+    if (!winningTicket) throw new Error("NOT_WINNER");
+
+    const soldResult = await client.query(
+      "SELECT COUNT(*)::int AS n FROM round_tickets WHERE round_id=$1",
+      [round.id]
+    );
+    const poolCents = Number(soldResult.rows[0].n) * TICKET_PRICE_CENTS;
+    const prizeCents = Math.floor(poolCents * 0.80);
+    const houseCents = poolCents - prizeCents;
+    const pattern = winningPattern(winningTicket.card,called);
+
+    await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",[prizeCents,user.id]);
+    await client.query(
+      "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'prize',$2,$3,$4) ON CONFLICT(reference) DO NOTHING",
+      [user.id,prizeCents,`round-${round.id}-ticket-${winningTicket.id}`,`Prize for Cartela #${winningTicket.card_number}`]
+    );
+    const winners=[{
+      name:user.first_name||"Player",
+      cardNumber:Number(winningTicket.card_number),
+      card:winningTicket.card,
+      prizeCents,
+      pattern
+    }];
+    await client.query(
+      "UPDATE game_rounds SET status='completed',winners=$2::jsonb,prize_pool_cents=$3,house_cents=$4,display_until=NOW()+($5 * INTERVAL '1 second'),completed_at=NOW() WHERE id=$1",
+      [round.id,JSON.stringify(winners),poolCents,houseCents,RESULT_SECONDS]
+    );
+    await client.query("COMMIT");
+    return {ok:true,prizeCents,cardNumber:Number(winningTicket.card_number)};
+  } catch(error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
   }
 }
 
@@ -393,7 +416,7 @@ async function getGameState(user) {
 }
 
 module.exports = {
-  gameTick, buyTicket, buyTickets, cancelTicket, previewCard, getGameState,
+  gameTick, buyTicket, buyTickets, cancelTicket, previewCard, getGameState, claimBingo,
   TICKET_PRICE_CENTS, COUNTDOWN_SECONDS,
   BALL_INTERVAL_MS, RESULT_SECONDS, MAX_TICKETS_PER_USER
 };
