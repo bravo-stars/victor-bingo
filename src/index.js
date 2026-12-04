@@ -412,7 +412,7 @@ if (BOT_TOKEN) {
   };
   const isAdmin = ctx => ADMIN_ID && String(ctx.from.id) === ADMIN_ID;
   bot.command("admin", async ctx => {
-    if (!isAdmin(ctx)) return ctx.reply("⛔ Admin access denied.");
+    if (!isAdmin(ctx)) return ctx.reply("⛔ Admin access denied.\\nYour Telegram ID: " + ctx.from.id + "\\nAdmin ID setting: " + (ADMIN_ID ? "configured but does not match" : "missing") + "\\nSend /myid and compare this ID with Render → Environment → ADMIN_TELEGRAM_ID.");
     await ctx.reply("🛠 VICTOR BINGO · ADMIN PANEL\n\nChoose what you want to manage:", {reply_markup:adminMenu()});
   });
   bot.callbackQuery(/^admin:(dashboard|pending|users|players|adjust|winners|transactions)$/, async ctx => {
