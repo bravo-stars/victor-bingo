@@ -8,7 +8,7 @@ const { gameTick, buyTickets, cancelTicket, previewCard, getGameState } = requir
 const app = express();
 const PORT = process.env.PORT || 3000;
 const BOT_TOKEN = process.env.BOT_TOKEN;
-const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID || "");
+const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID || process.env.ADMIN_ID || "").trim();
 let bot = null;
 const BASE_URL = process.env.RENDER_EXTERNAL_URL || "https://victor-bingo.onrender.com";
 
@@ -188,6 +188,10 @@ if (BOT_TOKEN) {
     .text("📜 Wallet History", "wallet:history").text("💰 Balance", "wallet:balance");
   const paymentMethodMenu = () => new InlineKeyboard()
     .text("📱 Telebirr", "method:telebirr");
+  bot.command("myid", async ctx => {
+    const configured = ADMIN_ID && String(ctx.from.id) === ADMIN_ID;
+    return ctx.reply("🆔 Your Telegram Numeric ID: " + ctx.from.id + "\nAdmin access: " + (configured ? "✅ Enabled" : "❌ Not enabled") + "\n\nIf Admin access is not enabled, set Render Environment variable ADMIN_TELEGRAM_ID to the Numeric ID shown above, then redeploy.");
+  });
   bot.command("wallet", async ctx => {
     const user = await pool.query("SELECT wallet_cents FROM users WHERE telegram_id=$1",[String(ctx.from.id)]);
     const balance = user.rows[0] ? (Number(user.rows[0].wallet_cents)/100).toFixed(2) : "0.00";
