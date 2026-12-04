@@ -195,6 +195,17 @@ body{background:#0b1220;color:#f8fafc}
 .wallet-feedback{color:#facc15;text-align:center;font-weight:700;min-height:20px}
 @media(max-width:420px){.wallet-dialog{padding:18px 12px}.payment-method{min-height:230px}.telebirr-mark img{width:80px;height:80px;object-fit:contain;display:block;flex:none;background:#fff;border-radius:16px}.wallet-step{padding:15px 12px}}
 
+/* Player-controlled Auto Marking switch */
+.auto-marking-control{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px;padding:9px 10px;background:#101a2b;border:1px solid #34445e;border-radius:14px}
+.auto-marking-control strong{font-size:12px;color:#f8fafc;letter-spacing:.3px}
+.auto-marking-control small{display:block;color:#aebbd0;font-size:10px;margin-top:3px}
+.auto-marking-switch{position:relative;display:inline-block;width:54px;height:30px;flex:none}
+.auto-marking-switch input{opacity:0;width:0;height:0}
+.auto-marking-slider{position:absolute;inset:0;border-radius:30px;background:#64748b;transition:.2s;cursor:pointer}
+.auto-marking-slider:before{content:"";position:absolute;width:24px;height:24px;left:3px;top:3px;border-radius:50%;background:#fff;box-shadow:0 2px 5px #0005;transition:.2s}
+.auto-marking-switch input:checked+.auto-marking-slider{background:#16a34a}
+.auto-marking-switch input:checked+.auto-marking-slider:before{transform:translateX(24px)}
+
 /* Compact deposit proof and submit area */
 #deposit .payment-proof{margin:7px 0 2px}
 #deposit .payment-proof>span{font-size:12px;margin-bottom:6px}
@@ -487,6 +498,7 @@ body{background:#0b1220;color:#f8fafc}
  </div>
  <div class="panel">
   <h2>MY CARTELAS</h2>
+  <div class="auto-marking-control"><div><strong>AUTO MARKING</strong><small id="autoMarkingStatus">OFF · Mark numbers manually</small></div><label class="auto-marking-switch" aria-label="Toggle automatic marking"><input id="autoMarkingToggle" type="checkbox"><span class="auto-marking-slider"></span></label></div>
   <div id="tickets"><p class="muted">No Cartela purchased in this round.</p></div>
  </div>
 </section>
@@ -540,6 +552,7 @@ if(tg){tg.ready();tg.expand();}
 const $=id=>document.getElementById(id);
 const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
 let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null,balanceVisible=false,currentBalanceText="0.00 ETB",purchaseInProgress=false;
+let autoMarkingEnabled=localStorage.getItem("victorAutoMarking")==="true";
 const money=c=>(Number(c||0)/100).toFixed(2)+" ETB";
 function setMessage(text){const el=$("message");el.textContent=text;el.classList.toggle("hidden",!text);}
 function showScreen(name){
@@ -667,7 +680,7 @@ function renderTickets(s){
   ticket.card.flat().forEach(n=>{
    const cell=document.createElement("div");cell.className="cell";
    if(n===0){cell.classList.add("free");cell.textContent="★";}
-   else{cell.textContent=n;if(called.has(n))cell.classList.add("hit");}
+   else{cell.textContent=n;if(autoMarkingEnabled&&called.has(n))cell.classList.add("hit");}
    grid.appendChild(cell);
   });
   const footer=document.createElement("div");footer.className="ticket-footer";
@@ -802,6 +815,19 @@ async function buyTicket(){
   purchaseInProgress=false;
  }
 }
+function syncAutoMarkingControl(){
+ const toggle=$("autoMarkingToggle");
+ if(!toggle)return;
+ toggle.checked=autoMarkingEnabled;
+ $("autoMarkingStatus").textContent=autoMarkingEnabled?"ON · Numbers mark automatically":"OFF · Mark numbers manually";
+}
+$("autoMarkingToggle").addEventListener("change",()=>{
+ autoMarkingEnabled=$("autoMarkingToggle").checked;
+ localStorage.setItem("victorAutoMarking",String(autoMarkingEnabled));
+ syncAutoMarkingControl();
+ if(currentState?.round?.status==="drawing")renderTickets(currentState);
+});
+syncAutoMarkingControl();
 function walletModal(id){$(id).classList.add("show");}
 document.getElementById("openDeposit").addEventListener("click",()=>walletModal("depositModal"));
 document.getElementById("openWithdraw").addEventListener("click",()=>{walletModal("withdrawModal");$("withdrawBalance").textContent=currentBalanceText;});
