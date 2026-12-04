@@ -503,7 +503,7 @@ body{background:#0b1220;color:#f8fafc}
  <div class="panel">
   <h2>MY CARTELAS</h2>
   <div class="auto-marking-control"><div><strong>AUTO MARKING</strong><small id="autoMarkingStatus">OFF · Mark numbers manually</small></div><label class="auto-marking-switch" aria-label="Toggle automatic marking"><input id="autoMarkingToggle" type="checkbox"><span class="auto-marking-slider"></span></label></div>
-  <div id="tickets"><p class="muted">No Cartela purchased in this round.</p></div><p class="manual-marking-note" id="manualMarkingNote">AUTO MARKING OFF: Tap called numbers on your Cartela to mark them. Press the blue BINGO! on your Cartela to claim.</p>
+  <div id="tickets"><p class="muted">No Cartela purchased in this round.</p></div>
  </div>
 </section>
 </div>
@@ -845,7 +845,6 @@ function syncAutoMarkingControl(){
  if(!toggle)return;
  toggle.checked=autoMarkingEnabled;
  $("autoMarkingStatus").textContent=autoMarkingEnabled?"ON · Numbers mark automatically":"OFF · Mark numbers manually";
- $("manualMarkingNote").textContent=autoMarkingEnabled?"AUTO MARKING ON: Called numbers are marked automatically. Press BINGO! when you complete a winning pattern.":"AUTO MARKING OFF: Tap called numbers on your Cartela to mark them. Press BINGO! when you complete a winning pattern.";
 }
 $("autoMarkingToggle").addEventListener("change",()=>{
  autoMarkingEnabled=$("autoMarkingToggle").checked;
