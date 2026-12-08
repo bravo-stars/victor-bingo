@@ -793,7 +793,8 @@ function renderState(s){
  $("roundNo").textContent=r?.id??"—";
  $("status").textContent=(r?.status||"WAITING").toUpperCase();
  if(!r){showScreen("lobby");$("time").textContent="30s";return;}
- if(lastRoundId!==r.id){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;manualMarks.clear();autoMarkingBaseline=new Set();autoMarkingBaselineRound=String(r.id||"");localStorage.setItem("victorAutoMarkingBaseline","[]");localStorage.setItem("victorAutoMarkingBaselineRound",autoMarkingBaselineRound);}
+ if(lastRoundId!==r.id){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;manualMarks.clear();}
+ if(autoMarkingBaselineRound!==String(r.id||"")){autoMarkingBaseline=new Set();autoMarkingBaselineRound=String(r.id||"");localStorage.setItem("victorAutoMarkingBaseline","[]");localStorage.setItem("victorAutoMarkingBaselineRound",autoMarkingBaselineRound);}
  if(r.status==="waiting"){
   showScreen("lobby");
   $("time").textContent=(r.countdown??30)+"s";
