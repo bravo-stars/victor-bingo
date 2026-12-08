@@ -556,7 +556,7 @@ if(tg){tg.ready();tg.expand();}
 const $=id=>document.getElementById(id);
 const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
 let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null,balanceVisible=false,currentBalanceText="0.00 ETB",purchaseInProgress=false;
-let autoMarkingEnabled=false; // Every new page/round starts in manual mode.
+let autoMarkingEnabled=true; // Auto Marking starts ON for every new page/round.
 let manualMarks=new Map();
 let lastSeenBalls=new Set();
 let lastSeenRound="";
@@ -800,8 +800,8 @@ function renderState(s){
  $("roundNo").textContent=r?.id??"—";
  $("status").textContent=(r?.status||"WAITING").toUpperCase();
  if(!r){showScreen("lobby");$("time").textContent="30s";return;}
- if(lastRoundId===null){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;autoMarkingEnabled=false;$("autoMarkingToggle").checked=false;syncAutoMarkingControl();}
- else if(lastRoundId!==r.id){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;manualMarks.clear();lastSeenBalls=new Set();lastSeenRound="";autoClaimedTickets.clear();saveMarks();autoMarkingEnabled=false;$("autoMarkingToggle").checked=false;syncAutoMarkingControl();}
+ if(lastRoundId===null){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;autoMarkingEnabled=true;$("autoMarkingToggle").checked=true;syncAutoMarkingControl();}
+ else if(lastRoundId!==r.id){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;manualMarks.clear();lastSeenBalls=new Set();lastSeenRound="";autoClaimedTickets.clear();saveMarks();autoMarkingEnabled=true;$("autoMarkingToggle").checked=true;syncAutoMarkingControl();}
  if(r.status==="waiting"){
   showScreen("lobby");
   $("time").textContent=(r.countdown??30)+"s";
