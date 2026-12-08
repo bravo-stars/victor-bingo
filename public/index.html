@@ -690,7 +690,7 @@ function renderTickets(s){
  if(!s.tickets?.length){
   box.innerHTML='<p class="muted">No Cartela purchased in this round.</p>';return;
  }
- const called=new Set(s.balls||[]);
+ const called=new Set((s.balls||[]).map(Number));
  s.tickets.forEach((ticket,index)=>{
   const slot=$(index===0?"slot1":"slot2");slot.innerHTML="#"+ticket.cardNumber+"<small>SLOT "+(index+1)+" SELECTED</small>";
   const wrap=document.createElement("div");wrap.className="ticket";
@@ -703,9 +703,9 @@ function renderTickets(s){
    if(n===0){cell.classList.add("free");cell.textContent="★";}
    else{
     cell.textContent=n;
-    if(autoMarkingEnabled&&called.has(n))cell.classList.add("hit");
-    else if(!autoMarkingEnabled&&manual.has(n))cell.classList.add("manual-hit");
-    if(!autoMarkingEnabled&&called.has(n)){
+    if(autoMarkingEnabled&&called.has(Number(n)))cell.classList.add("hit");
+    else if(!autoMarkingEnabled&&manual.has(Number(n)))cell.classList.add("manual-hit");
+    if(!autoMarkingEnabled&&called.has(Number(n))){
      cell.style.cursor="pointer";
      cell.setAttribute("role","button");
      cell.setAttribute("aria-label","Mark number "+n);
