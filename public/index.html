@@ -885,7 +885,7 @@ async function claimBingoFromCard(button,ticketId,marks,automatic=false){
  button.dataset.checking="true";button.textContent="CHECKING…";
  try{
   const result=await api("/api/bingo/claim",{method:"POST",body:JSON.stringify({ticketId,markedNumbers:[...marks].map(Number)})});
-  setMessage("BINGO VERIFIED! Cartela #"+result.cardNumber+" · Prize "+money(result.prizeCents));
+  setMessage("");
   await refresh();
  }catch(e){
   if(automatic)autoClaimedTickets.delete(String(ticketId));
