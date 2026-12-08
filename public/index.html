@@ -669,6 +669,21 @@ function renderBalls(s){
   b.textContent=n;box.appendChild(b);
  }
 }
+function hasMarkedWinningPattern(card, marks){
+ const hit=(r,c)=>Number(card[r][c])===0||marks.has(Number(card[r][c]));
+ for(let r=0;r<5;r++)if([0,1,2,3,4].every(c=>hit(r,c)))return true;
+ for(let c=0;c<5;c++)if([0,1,2,3,4].every(r=>hit(r,c)))return true;
+ if([0,1,2,3,4].every(i=>hit(i,i)))return true;
+ if([0,1,2,3,4].every(i=>hit(i,4-i)))return true;
+ return hit(0,0)&&hit(0,4)&&hit(4,0)&&hit(4,4);
+}
+function updateBingoButton(button, card, called, manual){
+ const marks=autoMarkingEnabled?called:manual;
+ const ready=hasMarkedWinningPattern(card,marks);
+ button.style.display=ready?"":"none";
+ button.setAttribute("aria-hidden",String(!ready));
+ button.tabIndex=ready?0:-1;
+}
 function renderTickets(s){
  const box=$("tickets");box.innerHTML="";
  $("slot1").innerHTML="＋<small>SLOT 1 EMPTY</small>";$("slot2").innerHTML="＋<small>SLOT 2 EMPTY</small>";
@@ -682,34 +697,35 @@ function renderTickets(s){
   const title=document.createElement("div");title.className="ticket-letters";
   ["B","I","N","G","O"].forEach(letter=>{const h=document.createElement("span");h.textContent=letter;h.className="letter letter-"+letter;title.appendChild(h);});
   const grid=document.createElement("div");grid.className="bingo";
+  const manual=manualMarks.get(String(ticket.id))||new Set();
   ticket.card.flat().forEach(n=>{
    const cell=document.createElement("div");cell.className="cell";
    if(n===0){cell.classList.add("free");cell.textContent="★";}
    else{
     cell.textContent=n;
-    const marks=manualMarks.get(String(ticket.id))||new Set();
     if(autoMarkingEnabled&&called.has(n))cell.classList.add("hit");
-    else if(!autoMarkingEnabled&&marks.has(n))cell.classList.add("manual-hit");
+    else if(!autoMarkingEnabled&&manual.has(n))cell.classList.add("manual-hit");
     if(!autoMarkingEnabled&&called.has(n)){
      cell.style.cursor="pointer";
      cell.setAttribute("role","button");
      cell.setAttribute("aria-label","Mark number "+n);
      cell.addEventListener("click",()=>{
-      const current=manualMarks.get(String(ticket.id))||new Set();
-      if(current.has(n))current.delete(n);else current.add(n);
-      manualMarks.set(String(ticket.id),current);
-      cell.classList.toggle("manual-hit",current.has(n));
+      if(manual.has(n))manual.delete(n);else manual.add(n);
+      manualMarks.set(String(ticket.id),manual);
+      cell.classList.toggle("manual-hit",manual.has(n));
+      updateBingoButton(bingoText,ticket.card,called,manual);
      });
     }
    }
    grid.appendChild(cell);
   });
   const footer=document.createElement("div");footer.className="ticket-footer";
-  footer.innerHTML="<strong role=\"button\" tabindex=\"0\" aria-label=\"Claim BINGO for Cartela #"+ticket.cardNumber+"\">BINGO!</strong><small>#"+ticket.cardNumber+"</small>";
+  footer.innerHTML="<strong role=\"button\" tabindex=\"-1\" aria-label=\"Claim BINGO for Cartela #"+ticket.cardNumber+"\">BINGO!</strong><small>#"+ticket.cardNumber+"</small>";
   const bingoText=footer.querySelector("strong");
   bingoText.style.cursor="pointer";
   bingoText.addEventListener("click",()=>claimBingoFromCard(bingoText));
   bingoText.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();claimBingoFromCard(bingoText);}});
+  updateBingoButton(bingoText,ticket.card,called,manual);
   wrap.append(title,grid,footer);box.appendChild(wrap);
  });
 }
