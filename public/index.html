@@ -557,6 +557,8 @@ const $=id=>document.getElementById(id);
 const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
 let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null,balanceVisible=false,currentBalanceText="0.00 ETB",purchaseInProgress=false;
 let autoMarkingEnabled=localStorage.getItem("victorAutoMarking")==="true";
+let autoMarkingBaseline=new Set(JSON.parse(localStorage.getItem("victorAutoMarkingBaseline")||"[]").map(Number));
+let autoMarkingBaselineRound=localStorage.getItem("victorAutoMarkingBaselineRound")||"";
 let manualMarks=new Map();
 const money=c=>(Number(c||0)/100).toFixed(2)+" ETB";
 function setMessage(text){const el=$("message");el.textContent=text;el.classList.toggle("hidden",!text);}
@@ -690,7 +692,8 @@ function renderTickets(s){
  if(!s.tickets?.length){
   box.innerHTML='<p class="muted">No Cartela purchased in this round.</p>';return;
  }
- const called=new Set((s.balls||[]).map(Number));
+ const allCalled=new Set((s.balls||[]).map(Number));
+ const called=autoMarkingEnabled?new Set([...allCalled].filter(n=>!autoMarkingBaseline.has(n))):allCalled;
  s.tickets.forEach((ticket,index)=>{
   const slot=$(index===0?"slot1":"slot2");slot.innerHTML="#"+ticket.cardNumber+"<small>SLOT "+(index+1)+" SELECTED</small>";
   const wrap=document.createElement("div");wrap.className="ticket";
@@ -790,7 +793,7 @@ function renderState(s){
  $("roundNo").textContent=r?.id??"—";
  $("status").textContent=(r?.status||"WAITING").toUpperCase();
  if(!r){showScreen("lobby");$("time").textContent="30s";return;}
- if(lastRoundId!==r.id){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;manualMarks.clear();}
+ if(lastRoundId!==r.id){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;manualMarks.clear();autoMarkingBaseline=new Set();autoMarkingBaselineRound=String(r.id||"");localStorage.setItem("victorAutoMarkingBaseline","[]");localStorage.setItem("victorAutoMarkingBaselineRound",autoMarkingBaselineRound);}
  if(r.status==="waiting"){
   showScreen("lobby");
   $("time").textContent=(r.countdown??30)+"s";
@@ -865,6 +868,12 @@ function syncAutoMarkingControl(){
 $("autoMarkingToggle").addEventListener("change",()=>{
  autoMarkingEnabled=$("autoMarkingToggle").checked;
  localStorage.setItem("victorAutoMarking",String(autoMarkingEnabled));
+ if(autoMarkingEnabled){
+  autoMarkingBaseline=new Set((currentState?.balls||[]).map(Number));
+  autoMarkingBaselineRound=String(currentState?.round?.id||"");
+  localStorage.setItem("victorAutoMarkingBaseline",JSON.stringify([...autoMarkingBaseline]));
+  localStorage.setItem("victorAutoMarkingBaselineRound",autoMarkingBaselineRound);
+ }
  syncAutoMarkingControl();
  if(currentState?.round?.status==="drawing")renderTickets(currentState);
 });
