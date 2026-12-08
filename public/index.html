@@ -683,7 +683,7 @@ function hasMarkedWinningPattern(card, marks){
  if([0,1,2,3,4].every(i=>hit(i,4-i)))return true;
  return hit(0,0)&&hit(0,4)&&hit(4,0)&&hit(4,4);
 }
-function updateBingoButton(button){button.style.display=autoMarkingEnabled?"none":"";button.setAttribute("aria-hidden",String(autoMarkingEnabled));button.tabIndex=autoMarkingEnabled?-1:0;}
+function updateBingoButton(button){button.style.display="";button.removeAttribute("aria-hidden");button.tabIndex=0;}
 function renderTickets(s){
  const box=$("tickets");box.innerHTML="";
  $("slot1").innerHTML="＋<small>SLOT 1 EMPTY</small>";$("slot2").innerHTML="＋<small>SLOT 2 EMPTY</small>";
