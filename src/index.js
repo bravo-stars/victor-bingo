@@ -73,7 +73,7 @@ app.post("/api/bingo/claim", requireTelegramUser, async (req,res) => {
     const messages = {
       ROUND_CLOSED:"This round is no longer accepting BINGO claims.",
       USER_NOT_FOUND:"Player account not found.",
-      NOT_WINNER:"You are not the winner yet. Check your Cartela and called numbers."
+      NOT_WINNER:"NOT A WINNER! Your Cartela has no completed winning pattern yet. The game continues — keep playing."
     };
     res.status(400).json({error:messages[error.message]||"Could not verify your BINGO claim."});
   }
