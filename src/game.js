@@ -33,8 +33,9 @@ function makeCard(seed) {
   return card;
 }
 
-function winningPattern(card, called) {
-  const hit = (r, c) => card[r][c] === 0 || called.has(card[r][c]);
+function winningPattern(card, called, marked = called) {
+  // A cell is valid only when it is both player-marked and actually drawn.
+  const hit = (r, c) => card[r][c] === 0 || (marked.has(Number(card[r][c])) && called.has(Number(card[r][c])));
   for (let r = 0; r < 5; r++) {
     if ([0, 1, 2, 3, 4].every(c => hit(r, c))) return "horizontal";
   }
@@ -132,7 +133,11 @@ async function drawNextBall(client, roundId) {
   }
 }
 
-async function claimBingo(telegramId) {
+async function claimBingo(telegramId, requestedTicketId, requestedMarkedNumbers) {
+  const ticketId = Number(requestedTicketId);
+  if (!Number.isSafeInteger(ticketId) || ticketId < 1) throw new Error("INVALID_CLAIM");
+  if (!Array.isArray(requestedMarkedNumbers)) throw new Error("INVALID_CLAIM");
+  const marked = new Set(requestedMarkedNumbers.map(Number).filter(n => Number.isInteger(n) && n >= 1 && n <= 75));
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -156,11 +161,14 @@ async function claimBingo(telegramId) {
     );
     const called = new Set(ballsResult.rows.map(row => Number(row.number)));
     const ticketResult = await client.query(
-      "SELECT id,card_number,card FROM round_tickets WHERE round_id=$1 AND user_id=$2 ORDER BY id",
-      [round.id,user.id]
+      "SELECT id,card_number,card FROM round_tickets WHERE id=$1 AND round_id=$2 AND user_id=$3 FOR UPDATE",
+      [ticketId,round.id,user.id]
     );
-    const winningTicket = ticketResult.rows.find(ticket => winningPattern(ticket.card,called));
-    if (!winningTicket) throw new Error("NOT_WINNER");
+    const ticket = ticketResult.rows[0];
+    if (!ticket) throw new Error("TICKET_NOT_FOUND");
+
+    const pattern = winningPattern(ticket.card,called,marked);
+    if (!pattern) throw new Error("NOT_WINNER");
 
     const soldResult = await client.query(
       "SELECT COUNT(*)::int AS n FROM round_tickets WHERE round_id=$1",
@@ -169,17 +177,16 @@ async function claimBingo(telegramId) {
     const poolCents = Number(soldResult.rows[0].n) * TICKET_PRICE_CENTS;
     const prizeCents = Math.floor(poolCents * 0.80);
     const houseCents = poolCents - prizeCents;
-    const pattern = winningPattern(winningTicket.card,called);
 
     await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",[prizeCents,user.id]);
     await client.query(
       "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'prize',$2,$3,$4) ON CONFLICT(reference) DO NOTHING",
-      [user.id,prizeCents,`round-${round.id}-ticket-${winningTicket.id}`,`Prize for Cartela #${winningTicket.card_number}`]
+      [user.id,prizeCents,`round-${round.id}-ticket-${ticket.id}`,`Prize for Cartela #${ticket.card_number}`]
     );
     const winners=[{
       name:user.first_name||"Player",
-      cardNumber:Number(winningTicket.card_number),
-      card:winningTicket.card,
+      cardNumber:Number(ticket.card_number),
+      card:ticket.card,
       prizeCents,
       pattern
     }];
@@ -188,7 +195,7 @@ async function claimBingo(telegramId) {
       [round.id,JSON.stringify(winners),poolCents,houseCents,RESULT_SECONDS]
     );
     await client.query("COMMIT");
-    return {ok:true,prizeCents,cardNumber:Number(winningTicket.card_number)};
+    return {ok:true,prizeCents,cardNumber:Number(ticket.card_number),pattern};
   } catch(error) {
     await client.query("ROLLBACK");
     throw error;
