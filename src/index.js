@@ -67,13 +67,15 @@ app.post("/api/tickets", requireTelegramUser, async (req,res) => {
 
 app.post("/api/bingo/claim", requireTelegramUser, async (req,res) => {
   try {
-    const result = await claimBingo(req.victorUser.telegram_id);
+    const result = await claimBingo(req.victorUser.telegram_id, req.body?.ticketId, req.body?.markedNumbers);
     res.json(result);
   } catch(error) {
     const messages = {
       ROUND_CLOSED:"This round is no longer accepting BINGO claims.",
       USER_NOT_FOUND:"Player account not found.",
-      NOT_WINNER:"NOT A WINNER! Your Cartela has no completed winning pattern yet. The game continues — keep playing."
+      NOT_WINNER:"NOT A WINNER! Your marked numbers do not form a valid pattern using drawn balls. The game continues — keep playing.",
+      INVALID_CLAIM:"Invalid BINGO claim. Please mark your Cartela and try again.",
+      TICKET_NOT_FOUND:"This Cartela is not yours or is no longer active."
     };
     res.status(400).json({error:messages[error.message]||"Could not verify your BINGO claim."});
   }
