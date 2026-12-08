@@ -556,10 +556,14 @@ if(tg){tg.ready();tg.expand();}
 const $=id=>document.getElementById(id);
 const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
 let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null,balanceVisible=false,currentBalanceText="0.00 ETB",purchaseInProgress=false;
-let autoMarkingEnabled=localStorage.getItem("victorAutoMarking")==="true";
-let autoMarkingBaseline=new Set(JSON.parse(localStorage.getItem("victorAutoMarkingBaseline")||"[]").map(Number));
-let autoMarkingBaselineRound=localStorage.getItem("victorAutoMarkingBaselineRound")||"";
+let autoMarkingEnabled=false; // Every new page/round starts in manual mode.
 let manualMarks=new Map();
+let lastSeenBalls=new Set();
+let lastSeenRound="";
+let autoClaimedTickets=new Set();
+function saveMarks(){localStorage.setItem("victorMarkedNumbers",JSON.stringify([...manualMarks].map(([id,set])=>[id,[...set]])));}
+function loadMarks(){try{manualMarks=new Map(JSON.parse(localStorage.getItem("victorMarkedNumbers")||"[]").map(([id,values])=>[String(id),new Set(values.map(Number))]));}catch{manualMarks=new Map();}}
+loadMarks();
 const money=c=>(Number(c||0)/100).toFixed(2)+" ETB";
 function setMessage(text){const el=$("message");el.textContent=text;el.classList.toggle("hidden",!text);}
 function showScreen(name){
@@ -679,57 +683,60 @@ function hasMarkedWinningPattern(card, marks){
  if([0,1,2,3,4].every(i=>hit(i,4-i)))return true;
  return hit(0,0)&&hit(0,4)&&hit(4,0)&&hit(4,4);
 }
-function updateBingoButton(button, card, called, manual){
- const marks=autoMarkingEnabled?called:manual;
- const ready=hasMarkedWinningPattern(card,marks);
- button.style.display=ready?"":"none";
- button.setAttribute("aria-hidden",String(!ready));
- button.tabIndex=ready?0:-1;
-}
+function updateBingoButton(button){button.style.display="";button.setAttribute("aria-hidden","false");button.tabIndex=0;}
 function renderTickets(s){
  const box=$("tickets");box.innerHTML="";
  $("slot1").innerHTML="＋<small>SLOT 1 EMPTY</small>";$("slot2").innerHTML="＋<small>SLOT 2 EMPTY</small>";
- if(!s.tickets?.length){
-  box.innerHTML='<p class="muted">No Cartela purchased in this round.</p>';return;
- }
+ if(!s.tickets?.length){box.innerHTML='<p class="muted">No Cartela purchased in this round.</p>';return;}
+ const roundKey=String(s.round?.id||"");
+ if(lastSeenRound!==roundKey){lastSeenRound=roundKey;lastSeenBalls=new Set((s.balls||[]).map(Number));autoClaimedTickets.clear();}
  const allCalled=new Set((s.balls||[]).map(Number));
- const autoMarked=autoMarkingEnabled?new Set([...allCalled].filter(n=>!autoMarkingBaseline.has(n))):new Set();
+ const newlyDrawn=[...allCalled].filter(n=>!lastSeenBalls.has(n));
+ if(autoMarkingEnabled&&newlyDrawn.length){
+  for(const ticket of s.tickets){
+   const marks=manualMarks.get(String(ticket.id))||new Set();
+   const cardNumbers=new Set(ticket.card.flat().map(Number));
+   newlyDrawn.forEach(n=>{if(cardNumbers.has(n))marks.add(n);});
+   manualMarks.set(String(ticket.id),marks);
+  }
+  saveMarks();
+ }
+ lastSeenBalls=allCalled;
  s.tickets.forEach((ticket,index)=>{
   const slot=$(index===0?"slot1":"slot2");slot.innerHTML="#"+ticket.cardNumber+"<small>SLOT "+(index+1)+" SELECTED</small>";
   const wrap=document.createElement("div");wrap.className="ticket";
   const title=document.createElement("div");title.className="ticket-letters";
   ["B","I","N","G","O"].forEach(letter=>{const h=document.createElement("span");h.textContent=letter;h.className="letter letter-"+letter;title.appendChild(h);});
   const grid=document.createElement("div");grid.className="bingo";
-  const manual=manualMarks.get(String(ticket.id))||new Set();
+  const marks=manualMarks.get(String(ticket.id))||new Set();
   ticket.card.flat().forEach(n=>{
    const cell=document.createElement("div");cell.className="cell";
    if(n===0){cell.classList.add("free");cell.textContent="★";}
    else{
     cell.textContent=n;
-    if(autoMarked.has(Number(n)))cell.classList.add("hit");
-    else if(!autoMarkingEnabled&&manual.has(Number(n)))cell.classList.add("manual-hit");
-    if(!autoMarkingEnabled&&allCalled.has(Number(n))){
-     cell.style.cursor="pointer";
-     cell.setAttribute("role","button");
-     cell.setAttribute("aria-label","Mark number "+n);
-     cell.addEventListener("click",()=>{
-      if(manual.has(n))manual.delete(n);else manual.add(n);
-      manualMarks.set(String(ticket.id),manual);
-      cell.classList.toggle("manual-hit",manual.has(n));
-      updateBingoButton(bingoText,ticket.card,autoMarked,manual);
-     });
-    }
+    if(marks.has(Number(n)))cell.classList.add("hit");
+    cell.style.cursor="pointer";cell.setAttribute("role","button");cell.setAttribute("aria-label","Toggle mark "+n);
+    cell.addEventListener("click",()=>{
+     const value=Number(n);
+     if(marks.has(value))marks.delete(value);else marks.add(value);
+     manualMarks.set(String(ticket.id),marks);saveMarks();
+     cell.classList.toggle("hit",marks.has(value));
+    });
    }
    grid.appendChild(cell);
   });
   const footer=document.createElement("div");footer.className="ticket-footer";
-  footer.innerHTML="<strong role=\"button\" tabindex=\"-1\" aria-label=\"Claim BINGO for Cartela #"+ticket.cardNumber+"\">BINGO!</strong><small>#"+ticket.cardNumber+"</small>";
+  footer.innerHTML="<strong role=\"button\" tabindex=\"0\" aria-label=\"Claim BINGO for Cartela #"+ticket.cardNumber+"\">BINGO!</strong><small>#"+ticket.cardNumber+"</small>";
   const bingoText=footer.querySelector("strong");
   bingoText.style.cursor="pointer";
-  bingoText.addEventListener("click",()=>claimBingoFromCard(bingoText));
-  bingoText.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();claimBingoFromCard(bingoText);}});
-  updateBingoButton(bingoText,ticket.card,autoMarked,manual);
+  bingoText.addEventListener("click",()=>claimBingoFromCard(bingoText,ticket.id,marks));
+  bingoText.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();claimBingoFromCard(bingoText,ticket.id,marks);}});
+  updateBingoButton(bingoText);
   wrap.append(title,grid,footer);box.appendChild(wrap);
+  if(autoMarkingEnabled&&hasMarkedWinningPattern(ticket.card,marks)&&!autoClaimedTickets.has(String(ticket.id))){
+   autoClaimedTickets.add(String(ticket.id));
+   claimBingoFromCard(bingoText,ticket.id,marks,true);
+  }
  });
 }
 function renderWinner(round, calledBalls=[]){
@@ -793,8 +800,7 @@ function renderState(s){
  $("roundNo").textContent=r?.id??"—";
  $("status").textContent=(r?.status||"WAITING").toUpperCase();
  if(!r){showScreen("lobby");$("time").textContent="30s";return;}
- if(lastRoundId!==r.id){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;manualMarks.clear();}
- if(autoMarkingBaselineRound!==String(r.id||"")){autoMarkingBaseline=new Set();autoMarkingBaselineRound=String(r.id||"");localStorage.setItem("victorAutoMarkingBaseline","[]");localStorage.setItem("victorAutoMarkingBaselineRound",autoMarkingBaselineRound);}
+ if(lastRoundId!==r.id){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;manualMarks.clear();lastSeenBalls=new Set();lastSeenRound=String(r.id||"");autoClaimedTickets.clear();saveMarks();autoMarkingEnabled=false;$("autoMarkingToggle").checked=false;syncAutoMarkingControl();}
  if(r.status==="waiting"){
   showScreen("lobby");
   $("time").textContent=(r.countdown??30)+"s";
@@ -868,32 +874,22 @@ function syncAutoMarkingControl(){
 }
 $("autoMarkingToggle").addEventListener("change",()=>{
  autoMarkingEnabled=$("autoMarkingToggle").checked;
- localStorage.setItem("victorAutoMarking",String(autoMarkingEnabled));
- if(autoMarkingEnabled){
-  autoMarkingBaseline=new Set((currentState?.balls||[]).map(Number));
-  autoMarkingBaselineRound=String(currentState?.round?.id||"");
-  localStorage.setItem("victorAutoMarkingBaseline",JSON.stringify([...autoMarkingBaseline]));
-  localStorage.setItem("victorAutoMarkingBaselineRound",autoMarkingBaselineRound);
- }else{
-  // Switching OFF must immediately clear every mark that came from Auto Marking.
-  document.querySelectorAll("#tickets .cell.hit").forEach(cell=>cell.classList.remove("hit"));
- }
+ if(autoMarkingEnabled)lastSeenBalls=new Set((currentState?.balls||[]).map(Number));
  syncAutoMarkingControl();
  if(currentState?.round?.status==="drawing")renderTickets(currentState);
 });
 syncAutoMarkingControl();
-async function claimBingoFromCard(button){
+async function claimBingoFromCard(button,ticketId,marks,automatic=false){
  if(button.dataset.checking==="true")return;
  button.dataset.checking="true";button.textContent="CHECKING…";
  try{
-  const result=await api("/api/bingo/claim",{method:"POST",body:JSON.stringify({})});
+  const result=await api("/api/bingo/claim",{method:"POST",body:JSON.stringify({ticketId,markedNumbers:[...marks].map(Number)})});
   setMessage("BINGO VERIFIED! Cartela #"+result.cardNumber+" · Prize "+money(result.prizeCents));
   await refresh();
  }catch(e){
+  if(automatic)autoClaimedTickets.delete(String(ticketId));
   setMessage(e.message);
- }finally{
-  button.dataset.checking="false";button.textContent="BINGO!";
- }
+ }finally{button.dataset.checking="false";button.textContent="BINGO!";}
 }
 function walletModal(id){$(id).classList.add("show");}
 document.getElementById("openDeposit").addEventListener("click",()=>walletModal("depositModal"));
