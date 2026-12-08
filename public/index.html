@@ -874,6 +874,9 @@ $("autoMarkingToggle").addEventListener("change",()=>{
   autoMarkingBaselineRound=String(currentState?.round?.id||"");
   localStorage.setItem("victorAutoMarkingBaseline",JSON.stringify([...autoMarkingBaseline]));
   localStorage.setItem("victorAutoMarkingBaselineRound",autoMarkingBaselineRound);
+ }else{
+  // Switching OFF must immediately clear every mark that came from Auto Marking.
+  document.querySelectorAll("#tickets .cell.hit").forEach(cell=>cell.classList.remove("hit"));
  }
  syncAutoMarkingControl();
  if(currentState?.round?.status==="drawing")renderTickets(currentState);
