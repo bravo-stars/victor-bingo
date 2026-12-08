@@ -693,7 +693,7 @@ function renderTickets(s){
   box.innerHTML='<p class="muted">No Cartela purchased in this round.</p>';return;
  }
  const allCalled=new Set((s.balls||[]).map(Number));
- const called=autoMarkingEnabled?new Set([...allCalled].filter(n=>!autoMarkingBaseline.has(n))):allCalled;
+ const autoMarked=autoMarkingEnabled?new Set([...allCalled].filter(n=>!autoMarkingBaseline.has(n))):new Set();
  s.tickets.forEach((ticket,index)=>{
   const slot=$(index===0?"slot1":"slot2");slot.innerHTML="#"+ticket.cardNumber+"<small>SLOT "+(index+1)+" SELECTED</small>";
   const wrap=document.createElement("div");wrap.className="ticket";
@@ -706,9 +706,9 @@ function renderTickets(s){
    if(n===0){cell.classList.add("free");cell.textContent="★";}
    else{
     cell.textContent=n;
-    if(autoMarkingEnabled&&called.has(Number(n)))cell.classList.add("hit");
+    if(autoMarked.has(Number(n)))cell.classList.add("hit");
     else if(!autoMarkingEnabled&&manual.has(Number(n)))cell.classList.add("manual-hit");
-    if(!autoMarkingEnabled&&called.has(Number(n))){
+    if(!autoMarkingEnabled&&allCalled.has(Number(n))){
      cell.style.cursor="pointer";
      cell.setAttribute("role","button");
      cell.setAttribute("aria-label","Mark number "+n);
@@ -716,7 +716,7 @@ function renderTickets(s){
       if(manual.has(n))manual.delete(n);else manual.add(n);
       manualMarks.set(String(ticket.id),manual);
       cell.classList.toggle("manual-hit",manual.has(n));
-      updateBingoButton(bingoText,ticket.card,called,manual);
+      updateBingoButton(bingoText,ticket.card,autoMarked,manual);
      });
     }
    }
@@ -728,7 +728,7 @@ function renderTickets(s){
   bingoText.style.cursor="pointer";
   bingoText.addEventListener("click",()=>claimBingoFromCard(bingoText));
   bingoText.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();claimBingoFromCard(bingoText);}});
-  updateBingoButton(bingoText,ticket.card,called,manual);
+  updateBingoButton(bingoText,ticket.card,autoMarked,manual);
   wrap.append(title,grid,footer);box.appendChild(wrap);
  });
 }
