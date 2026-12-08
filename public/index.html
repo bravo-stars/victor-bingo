@@ -801,7 +801,7 @@ function renderState(s){
  $("status").textContent=(r?.status||"WAITING").toUpperCase();
  if(!r){showScreen("lobby");$("time").textContent="30s";return;}
  if(lastRoundId===null){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;syncAutoMarkingControl();}
- else if(lastRoundId!==r.id){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;manualMarks.clear();lastSeenBalls=new Set();lastSeenRound="";autoClaimedTickets.clear();saveMarks();syncAutoMarkingControl();}
+ else if(lastRoundId!==r.id){lastRoundId=r.id;selectedCards=[];previewCards={};selectionSignature=null;manualMarks.clear();lastSeenBalls=new Set();lastSeenRound="";autoClaimedTickets.clear();saveMarks();autoMarkingEnabled=false;localStorage.setItem("victorAutoMarkingEnabled","false");syncAutoMarkingControl();}
  if(r.status==="waiting"){
   showScreen("lobby");
   $("time").textContent=(r.countdown??30)+"s";
