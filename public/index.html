@@ -200,6 +200,10 @@ body{background:#0b1220;color:#f8fafc}
 .bingo-claim-button{width:100%;margin-top:12px;padding:13px 16px;border:0;border-radius:12px;background:#16a34a;color:#fff;font-size:16px;font-weight:900;letter-spacing:.6px;cursor:pointer;box-shadow:0 3px 8px #0004}
 .bingo-claim-button:disabled{opacity:.55;cursor:wait}
 /* Player-controlled Auto Marking switch */
+.game-balance-strip{display:flex;align-items:center;gap:10px;margin:0 0 12px;padding:8px 12px;background:#172338;border:1px solid #34445e;border-radius:28px;color:#fff;min-height:48px}
+.game-balance-icon{width:38px;height:38px;display:grid;place-items:center;flex:none;border-radius:50%;background:#16a34a;color:#fff;font-size:15px;font-weight:900}
+.game-balance-strip strong{font-size:clamp(16px,4.5vw,22px);letter-spacing:.3px;flex:1}
+#gameBalanceToggle{width:36px;height:34px;padding:0;background:transparent;color:#cbd5e1;font-size:23px;border:0}
 .auto-marking-control{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:2px 0 8px;padding:8px 9px;background:#101a2b;border:1px solid #34445e;border-radius:12px}
 .auto-marking-control strong{font-size:13px;color:#f8fafc;letter-spacing:.2px}
 .auto-marking-control small{display:block;color:#aebbd0;font-size:11px;font-weight:500;margin-top:3px}
@@ -502,6 +506,7 @@ body{background:#0b1220;color:#f8fafc}
  </div>
  <div class="panel">
   <h2>MY CARTELAS</h2>
+  <div class="game-balance-strip"><span class="game-balance-icon">Br</span><strong id="gameBalance">•••• ETB</strong><button id="gameBalanceToggle" type="button" aria-label="Show balance" aria-pressed="false">◎</button></div>
   <div class="auto-marking-control"><div><strong>AUTO MARKING</strong><small id="autoMarkingStatus">OFF · Mark numbers manually</small></div><label class="auto-marking-switch" aria-label="Toggle automatic marking"><input id="autoMarkingToggle" type="checkbox"><span class="auto-marking-slider"></span></label></div>
   <div id="tickets"><p class="muted">No Cartela purchased in this round.</p></div>
  </div>
@@ -776,6 +781,7 @@ function renderState(s){
  currentState=s;
  currentBalanceText=money(s.balanceCents);
  $("balance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
+ $("gameBalance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
  const r=s.round;
  const labels=$("topStats").querySelectorAll("small");
  const values=$("topStats").querySelectorAll("strong");
@@ -921,8 +927,18 @@ $("sendWithdraw").addEventListener("click",async()=>{
  catch(e){$("withdrawFeedback").textContent=e.message;}
  finally{$("sendWithdraw").disabled=false;}
 });
+ $("gameBalanceToggle").addEventListener("click",()=>{
+  balanceVisible=!balanceVisible;
+  $("gameBalance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
+  $("balance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
+  $("balanceToggle").setAttribute("aria-pressed",String(balanceVisible));
+  $("gameBalanceToggle").setAttribute("aria-label",balanceVisible?"Hide balance":"Show balance");
+  $("gameBalanceToggle").textContent=balanceVisible?"◉":"◎";
+ });
  $("balanceToggle").addEventListener("click",()=>{
   balanceVisible=!balanceVisible;
+  $("gameBalance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
+  $("gameBalanceToggle").textContent=balanceVisible?"◉":"◎";
   $("balance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
   $("balanceToggle").innerHTML=balanceVisible
    ? '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>'
