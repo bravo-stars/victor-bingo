@@ -467,6 +467,51 @@ body{background:#0b1220;color:#f8fafc}
  .winner-entry{margin:7px auto 9px}
 }
 
+
+
+/* Ultra-compact winning pattern guide: keep all four examples visible
+   beneath the 75-ball board on the gameplay screen without page scrolling. */
+#game .winning-patterns{
+  margin-top:5px;
+  padding:4px;
+  border-radius:9px;
+}
+#game .winning-patterns h3{
+  margin:0 0 3px;
+  font-size:8px;
+  letter-spacing:.2px;
+}
+#game .winning-pattern-list{
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:3px;
+}
+#game .pattern-card{
+  padding:3px 1px;
+  border-radius:6px;
+}
+#game .pattern-card>strong{
+  min-height:14px;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  margin:0 0 2px;
+  font-size:6px;
+  line-height:1;
+  letter-spacing:0;
+  white-space:normal;
+}
+#game .pattern-grid{
+  width:100%;
+  max-width:25px;
+  margin:0 auto;
+  gap:1px;
+}
+#game .pattern-cell{
+  min-width:0;
+  aspect-ratio:1;
+  border-radius:1px;
+}
+
 </style>
 </head>
 <body>
