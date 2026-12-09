@@ -53,6 +53,14 @@ button:disabled{opacity:.55;cursor:not-allowed}
 #game .panel:nth-child(2) h2{display:none}
 #game .panel:nth-child(3) h2{font-size:13px;text-align:center;color:#475569}
 #balls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.winning-patterns{margin-top:12px;padding:10px;background:#172338;border:1px solid #34445e;border-radius:18px}
+.winning-patterns h3{margin:0 0 9px;color:#f8fafc;font-size:12px;text-align:center;letter-spacing:.5px}
+.winning-pattern-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.pattern-card{min-width:0;padding:7px;background:#1e2d43;border:1px solid #34445e;border-radius:13px}
+.pattern-card>strong{display:block;text-align:center;color:#dbeafe;font-size:10px;margin-bottom:6px}
+.pattern-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+.pattern-cell{aspect-ratio:1;border-radius:4px;background:#334155}
+.pattern-cell.win{background:#22c55e}
 .ball{aspect-ratio:1;display:grid;place-items:center;background:#fff;border:1px solid #cbd5e1;border-radius:4px;font-size:clamp(10px,2.5vw,15px);font-weight:800;color:#111827}
 .ball.head{background:#2563eb;color:white;font-style:italic;font-size:16px}
 .ball.head:nth-child(2){background:#dc2626}.ball.head:nth-child(3){background:#eab308}.ball.head:nth-child(4){background:#16a34a}.ball.head:nth-child(5){background:#9333ea}
@@ -503,6 +511,15 @@ body{background:#0b1220;color:#f8fafc}
  <div class="panel">
   <h2>BINGO</h2>
   <div id="balls"></div>
+  <div class="winning-patterns" id="winningPatterns">
+   <h3>WINNING PATTERNS</h3>
+   <div class="winning-pattern-list">
+    <div class="pattern-card"><strong>ROW</strong><div class="pattern-grid" data-pattern="row"></div></div>
+    <div class="pattern-card"><strong>COLUMN</strong><div class="pattern-grid" data-pattern="column"></div></div>
+    <div class="pattern-card"><strong>DIAGONAL</strong><div class="pattern-grid" data-pattern="diagonal"></div></div>
+    <div class="pattern-card"><strong>FOUR CORNERS</strong><div class="pattern-grid" data-pattern="corners"></div></div>
+   </div>
+  </div>
  </div>
  <div class="panel">
   <h2>MY CARTELAS</h2>
@@ -665,7 +682,20 @@ function formatBallLabel(number){
  const letter=n<=15?"B":n<=30?"I":n<=45?"N":n<=60?"G":"O";
  return letter+"-"+n;
 }
+function renderWinningPatterns(){
+ const patterns={row:(r,c)=>r===2,column:(r,c)=>c===2,diagonal:(r,c)=>r===c,corners:(r,c)=>(r===0||r===4)&&(c===0||c===4)};
+ document.querySelectorAll(".pattern-grid").forEach(grid=>{
+  if(grid.childElementCount)return;
+  const test=patterns[grid.dataset.pattern];
+  for(let r=0;r<5;r++)for(let c=0;c<5;c++){
+   const cell=document.createElement("span");
+   cell.className="pattern-cell"+(test(r,c)?" win":"");
+   grid.appendChild(cell);
+  }
+ });
+}
 function renderBalls(s){
+ renderWinningPatterns();
  const balls=s.balls||[];
  $("ballCount").textContent=balls.length+"/75";
  $("latestBallBadge").textContent=formatBallLabel(s.latestBall);
