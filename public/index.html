@@ -795,21 +795,38 @@ function amharicNumber(n){
  const base=Math.floor(n/10)*10;
  return tens[base]+(n%10?" "+ones[n%10]:"");
 }
+let speechUnlocked=false;
+function unlockBallSpeech(){
+ if(speechUnlocked||!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")return;
+ try{
+  const silent=new SpeechSynthesisUtterance(" ");
+  silent.volume=0;
+  silent.lang="en-US";
+  window.speechSynthesis.speak(silent);
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.resume();
+  speechUnlocked=true;
+ }catch(e){console.warn("Speech unlock failed",e);}
+}
+document.addEventListener("pointerdown",unlockBallSpeech,{once:true,passive:true});
+document.addEventListener("touchstart",unlockBallSpeech,{once:true,passive:true});
 function speakLatestBall(number,roundId){
- if(!soundEnabled||!number||!window.speechSynthesis)return;
- const key=String(roundId)+":"+String(number);
+ if(!soundEnabled||number==null||!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")return;
+ const n=Number(number);
+ if(!Number.isFinite(n)||n<1||n>75)return;
+ const key=String(roundId)+":"+String(n);
  if(key===lastSpokenBallKey)return;
  lastSpokenBallKey=key;
- const n=Number(number);
  const letter=n<=15?"ቢ":n<=30?"አይ":n<=45?"ኤን":n<=60?"ጂ":"ኦ";
  try{
-  window.speechSynthesis.cancel();
-  const utterance=new SpeechSynthesisUtterance(letter+" "+amharicNumber(n));
-  utterance.lang="am-ET";
-  utterance.rate=0.88;
   const voices=window.speechSynthesis.getVoices();
   const amharicVoice=voices.find(v=>/^am(-|_)/i.test(v.lang));
+  const utterance=new SpeechSynthesisUtterance(letter+" "+amharicNumber(n));
+  utterance.lang=amharicVoice?.lang||"am-ET";
+  utterance.rate=0.88;
+  utterance.volume=1;
   if(amharicVoice)utterance.voice=amharicVoice;
+  window.speechSynthesis.resume();
   window.speechSynthesis.speak(utterance);
  }catch(e){console.warn("Amharic ball voice unavailable",e);}
 }
