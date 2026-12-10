@@ -513,6 +513,36 @@ body{background:#0b1220;color:#f8fafc}
   border-radius:1px;
 }
 
+
+/* Compact the active gameplay page slightly without changing its layout or colors. */
+#game{gap:6px}
+#game .panel{padding:7px 6px}
+#game .panel:first-child{padding:6px 10px 7px}
+#game .panel:first-child .stats{gap:3px}
+#game .panel:first-child .stat small{font-size:9px;margin-bottom:2px}
+#game .panel:first-child .stat strong{font-size:clamp(13px,3.4vw,19px)}
+.latest-ball-bubble{width:clamp(68px,20vw,96px);height:clamp(68px,20vw,96px);font-size:clamp(17px,4.5vw,26px);border-width:4px}
+#game .panel:nth-child(2),#game .panel:nth-child(3){padding:6px 5px}
+#balls{gap:2px}
+.ball{font-size:clamp(9px,2.5vw,14px)}
+.ticket{padding:6px 5px 0;margin:6px 0 10px}
+.ticket-letters{gap:3px;margin-bottom:5px}
+.ticket-letters .letter{padding:5px 0;font-size:clamp(11px,3vw,17px)}
+.ticket .bingo{gap:3px}
+.ticket .cell{padding:clamp(5px,1.5vw,9px) 1px;font-size:clamp(11px,3vw,17px);border-radius:7px}
+.ticket-footer{margin-top:7px;min-height:36px;padding:5px 8px}
+.ticket-footer strong{font-size:clamp(17px,4.5vw,26px)}
+@media(max-width:480px){
+ #game{gap:5px}
+ #game .panel:nth-child(2),#game .panel:nth-child(3){padding:5px 3px}
+ #game .panel:first-child{padding:5px 8px 6px}
+ #game .panel:first-child .stats{padding-right:60px}
+ .latest-ball-bubble{right:2px;top:0}
+ .ticket{padding:5px 4px 0}
+ .ticket .cell{padding:5px 0}
+ .ticket-footer{margin-left:-4px;margin-right:-4px}
+}
+
 </style>
 </head>
 <body>
