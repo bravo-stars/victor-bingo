@@ -223,6 +223,7 @@ body{background:#0b1220;color:#f8fafc}
 .auto-marking-switch input:checked+.auto-marking-slider{background:#16a34a}
 .auto-marking-switch input:checked+.auto-marking-slider:before{transform:translateX(18px)}
 
+ .game-controls{display:flex;align-items:center;gap:7px;flex:none}.sound-toggle{padding:6px 9px;border:1px solid #64748b;border-radius:9px;background:#14532d;color:#fff;font-size:11px;font-weight:900;white-space:nowrap}.sound-toggle.muted{background:#334155;color:#e2e8f0}
 /* Compact deposit proof and submit area */
 #deposit .payment-proof{margin:7px 0 2px}
 #deposit .payment-proof>span{font-size:12px;margin-bottom:6px}
@@ -570,7 +571,7 @@ body{background:#0b1220;color:#f8fafc}
  <div class="panel">
   <h2>MY CARTELAS</h2>
   <div class="game-balance-strip"><span class="game-balance-icon">Br</span><strong id="gameBalance">•••• ETB</strong><button id="gameBalanceToggle" type="button" aria-label="Show balance" aria-pressed="false">◎</button></div>
-  <div class="auto-marking-control"><div><strong>AUTO MARKING</strong><small id="autoMarkingStatus">OFF · Mark numbers manually</small></div><label class="auto-marking-switch" aria-label="Toggle automatic marking"><input id="autoMarkingToggle" type="checkbox"><span class="auto-marking-slider"></span></label></div>
+  <div class="auto-marking-control"><div><strong>AUTO MARKING</strong><small id="autoMarkingStatus">OFF · Mark numbers manually</small></div><div class="game-controls"><label class="auto-marking-switch" aria-label="Toggle automatic marking"><input id="autoMarkingToggle" type="checkbox"><span class="auto-marking-slider"></span></label><button id="soundToggle" class="sound-toggle" type="button" aria-pressed="true">🔊 ON</button></div></div>
   <div id="tickets"><p class="muted">No Cartela purchased in this round.</p></div>
  </div>
 </section>
@@ -625,6 +626,8 @@ const $=id=>document.getElementById(id);
 const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
 let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null,balanceVisible=false,currentBalanceText="0.00 ETB",purchaseInProgress=false;
 let autoMarkingEnabled=localStorage.getItem("victorAutoMarkingEnabled")==="true"; // Restored only within the same round.
+let soundEnabled=localStorage.getItem("victorSoundEnabled")!=="false";
+let lastSpokenBallKey="";
 let manualMarks=new Map();
 let lastSeenBalls=new Set();
 let lastSeenRound="";
@@ -740,11 +743,16 @@ function renderWinningPatterns(){
   }
  });
 }
+function syncSoundControl(){const b=$("soundToggle");if(!b)return;b.textContent=soundEnabled?"🔊 ON":"🔇 MUTE";b.classList.toggle("muted",!soundEnabled);b.setAttribute("aria-pressed",String(soundEnabled));}
+function speakLatestBall(number,roundId){if(!soundEnabled||!number||!window.speechSynthesis)return;const key=String(roundId)+":"+String(number);if(key===lastSpokenBallKey)return;lastSpokenBallKey=key;const n=Number(number);const letter=n<=15?"B":n<=30?"I":n<=45?"N":n<=60?"G":"O";try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(letter+" "+n);utterance.lang="en-US";utterance.rate=0.9;window.speechSynthesis.speak(utterance);}catch(e){console.warn("Ball voice unavailable",e);}}
+$("soundToggle").addEventListener("click",()=>{soundEnabled=!soundEnabled;localStorage.setItem("victorSoundEnabled",String(soundEnabled));if(!soundEnabled&&window.speechSynthesis)window.speechSynthesis.cancel();syncSoundControl();});
+syncSoundControl();
 function renderBalls(s){
  renderWinningPatterns();
  const balls=s.balls||[];
  $("ballCount").textContent=balls.length+"/75";
  $("latestBallBadge").textContent=formatBallLabel(s.latestBall);
+ speakLatestBall(s.latestBall,s.round?.id);
  const called=new Set(balls);
  const box=$("balls");box.innerHTML="";
  const heads=["B","I","N","G","O"];
