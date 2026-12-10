@@ -786,7 +786,33 @@ function renderWinningPatterns(){
  });
 }
 function syncSoundControl(){const b=$("soundToggle");if(!b)return;b.textContent=soundEnabled?"🔊 ON":"🔇 MUTE";b.classList.toggle("muted",!soundEnabled);b.setAttribute("aria-pressed",String(soundEnabled));}
-function speakLatestBall(number,roundId){if(!soundEnabled||!number||!window.speechSynthesis)return;const key=String(roundId)+":"+String(number);if(key===lastSpokenBallKey)return;lastSpokenBallKey=key;const n=Number(number);const letter=n<=15?"B":n<=30?"I":n<=45?"N":n<=60?"G":"O";try{window.speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(letter+" "+n);utterance.lang="en-US";utterance.rate=0.9;window.speechSynthesis.speak(utterance);}catch(e){console.warn("Ball voice unavailable",e);}}
+function amharicNumber(n){
+ const ones=["","አንድ","ሁለት","ሶስት","አራት","አምስት","ስድስት","ሰባት","ስምንት","ዘጠኝ"];
+ if(n<=9)return ones[n];
+ if(n===10)return "አስር";
+ if(n<20)return "አስራ "+ones[n-10];
+ const tens={20:"ሃያ",30:"ሰላሳ",40:"አርባ",50:"ሃምሳ",60:"ስልሳ",70:"ሰባ"};
+ const base=Math.floor(n/10)*10;
+ return tens[base]+(n%10?" "+ones[n%10]:"");
+}
+function speakLatestBall(number,roundId){
+ if(!soundEnabled||!number||!window.speechSynthesis)return;
+ const key=String(roundId)+":"+String(number);
+ if(key===lastSpokenBallKey)return;
+ lastSpokenBallKey=key;
+ const n=Number(number);
+ const letter=n<=15?"ቢ":n<=30?"አይ":n<=45?"ኤን":n<=60?"ጂ":"ኦ";
+ try{
+  window.speechSynthesis.cancel();
+  const utterance=new SpeechSynthesisUtterance(letter+" "+amharicNumber(n));
+  utterance.lang="am-ET";
+  utterance.rate=0.88;
+  const voices=window.speechSynthesis.getVoices();
+  const amharicVoice=voices.find(v=>/^am(-|_)/i.test(v.lang));
+  if(amharicVoice)utterance.voice=amharicVoice;
+  window.speechSynthesis.speak(utterance);
+ }catch(e){console.warn("Amharic ball voice unavailable",e);}
+}
 $("soundToggle").addEventListener("click",()=>{soundEnabled=!soundEnabled;localStorage.setItem("victorSoundEnabled",String(soundEnabled));if(!soundEnabled&&window.speechSynthesis)window.speechSynthesis.cancel();syncSoundControl();});
 syncSoundControl();
 function renderBalls(s){
