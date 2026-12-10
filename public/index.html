@@ -668,7 +668,7 @@ const $=id=>document.getElementById(id);
 const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
 let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null,balanceVisible=false,currentBalanceText="0.00 ETB",purchaseInProgress=false;
 let autoMarkingEnabled=localStorage.getItem("victorAutoMarkingEnabled")!=="false"; // ON by default; player may turn it OFF during a round.
-let soundEnabled=localStorage.getItem("victorSoundEnabled")!=="false";
+let soundEnabled=false;
 let lastSpokenBallKey="";
 let manualMarks=new Map();
 let lastSeenBalls=new Set();
