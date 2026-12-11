@@ -820,10 +820,14 @@ function speakLatestBall(number,roundId){
  const letter=n<=15?"ቢ":n<=30?"አይ":n<=45?"ኤን":n<=60?"ጂ":"ኦ";
  try{
   const voices=window.speechSynthesis.getVoices();
-  const amharicVoice=voices.find(v=>/^am(-|_)/i.test(v.lang));
+  const amharicVoices=voices.filter(v=>/^am(-|_)/i.test(v.lang));
+  // Prefer a voice whose name explicitly identifies it as male; Android does
+  // not expose voice gender consistently, so otherwise use the available Amharic voice.
+  const amharicVoice=amharicVoices.find(v=>/\b(male|man|masculine)\b/i.test(v.name))||amharicVoices[0];
   const utterance=new SpeechSynthesisUtterance(letter+" "+amharicNumber(n));
   utterance.lang=amharicVoice?.lang||"am-ET";
   utterance.rate=0.88;
+  utterance.pitch=0.85;
   utterance.volume=1;
   if(amharicVoice)utterance.voice=amharicVoice;
   window.speechSynthesis.resume();
