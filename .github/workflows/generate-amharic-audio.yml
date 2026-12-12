@@ -13,6 +13,7 @@ permissions:
 jobs:
   generate-audio:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Check out Victor Bingo
         uses: actions/checkout@v4
@@ -24,14 +25,17 @@ jobs:
         run: npm install --no-save --package-lock=false edge-tts-universal
       - name: Generate 80 Amharic MP3 files
         run: node scripts/generate-bingo-audio.mjs
+      - name: Verify all 80 MP3 files exist
+        run: |
+          test "$(find public/audio/balls -maxdepth 1 -type f -name '*.mp3' | wc -l)" -eq 80
+          test -s public/audio/balls/B1.mp3
+          test -s public/audio/balls/O75.mp3
+          du -sh public/audio/balls
       - name: Commit generated audio
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add public/audio/balls
-          if git diff --cached --quiet; then
-            echo "No audio changes to commit."
-          else
-            git commit -m "Add 80 Amharic Bingo call audio files"
-            git push
-          fi
+          git diff --cached --quiet && { echo "Audio files already committed."; exit 0; }
+          git commit -m "Add 80 Amharic Bingo call audio files"
+          git push
