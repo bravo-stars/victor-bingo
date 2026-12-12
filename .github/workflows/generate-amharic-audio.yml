@@ -2,6 +2,10 @@ name: Generate Amharic Bingo Audio
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - "scripts/generate-bingo-audio.mjs"
+      - ".github/workflows/generate-amharic-audio.yml"
 
 permissions:
   contents: write
