@@ -1,10 +1,11 @@
-import { Communicate } from "edge-tts-universal";
+import { EdgeTTS } from "@andresaya/edge-tts";
 import { mkdir, writeFile, stat, readdir } from "node:fs/promises";
 import path from "node:path";
 
 const OUT = path.resolve("public/audio/balls");
 const VOICE = process.env.AMHARIC_TTS_VOICE || "am-ET-AmehaNeural";
 const PAUSE_MS = 250;
+const tts = new EdgeTTS({ timeout: 30000 });
 
 const ones = ["", "አንድ", "ሁለት", "ሶስት", "አራት", "አምስት", "ስድስት", "ሰባት", "ስምንት", "ዘጠኝ"];
 const tens = { 20: "ሃያ", 30: "ሰላሳ", 40: "አርባ", 50: "ሃምሳ", 60: "ስልሳ", 70: "ሰባ" };
@@ -30,24 +31,20 @@ async function saveSpeech(text, filename) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
       console.log(`Generating ${filename} (attempt ${attempt}/3) with ${VOICE}...`);
-      const communicate = new Communicate(text, {
-        voice: VOICE,
+      const result = await tts.generate(text, VOICE, {
         rate: "-12%",
         volume: "+0%",
         pitch: "-2Hz",
-        connectionTimeout: 20000,
+        timeout: 30000,
       });
-      const chunks = [];
-      for await (const chunk of communicate.stream()) {
-        if (chunk.type === "audio" && chunk.data?.length) chunks.push(Buffer.from(chunk.data));
-      }
-      const audio = Buffer.concat(chunks);
+      const audio = Buffer.from(result.audio);
       if (audio.length < 1000) {
         throw new Error(`No usable audio for ${filename}; received ${audio.length} bytes`);
       }
-      await writeFile(path.join(OUT, filename), audio);
-      const saved = await stat(path.join(OUT, filename));
-      console.log(`Saved ${filename}: ${saved.size} bytes`);
+      const output = path.join(OUT, filename);
+      await writeFile(output, audio);
+      const saved = await stat(output);
+      console.log(`Saved ${filename}: ${saved.size} bytes (${result.duration.toFixed(2)}s)`);
       return;
     } catch (error) {
       lastError = error;
@@ -60,6 +57,14 @@ async function saveSpeech(text, filename) {
 
 async function main() {
   await mkdir(OUT, { recursive: true });
+  console.log("Checking Amharic voices available from Microsoft...");
+  const voices = await tts.getVoicesByLanguage("am");
+  const selected = voices.find(voice => voice.ShortName === VOICE);
+  if (!selected) {
+    throw new Error(`Requested voice ${VOICE} is not available. Available Amharic voices: ${voices.map(v => v.ShortName).join(", ") || "none"}`);
+  }
+  console.log(`Using verified voice: ${selected.ShortName} (${selected.Gender})`);
+
   let generated = 0;
   for (const col of columns) {
     await saveSpeech(col.spoken, col.key + ".mp3");
@@ -77,13 +82,8 @@ async function main() {
   }
   console.log(`SUCCESS: verified ${files.length} MP3 files. Voice: ${VOICE}`);
 }
-// Keep Node's event loop alive while the TTS WebSocket is waiting for audio.
-const keepAlive = setInterval(() => {}, 1000);
-try {
-  await main();
-} catch (error) {
+
+main().catch(error => {
   console.error("Amharic audio generation FAILED:", error);
   process.exitCode = 1;
-} finally {
-  clearInterval(keepAlive);
-}
+});
