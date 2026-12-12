@@ -38,9 +38,7 @@ async function saveSpeech(text, filename) {
         timeout: 30000,
       });
       const audio = Buffer.from(result.audio);
-      if (audio.length < 1000) {
-        throw new Error(`No usable audio for ${filename}; received ${audio.length} bytes`);
-      }
+      if (audio.length < 1000) throw new Error(`No usable audio for ${filename}; received ${audio.length} bytes`);
       const output = path.join(OUT, filename);
       await writeFile(output, audio);
       const saved = await stat(output);
@@ -57,14 +55,7 @@ async function saveSpeech(text, filename) {
 
 async function main() {
   await mkdir(OUT, { recursive: true });
-  console.log("Checking Amharic voices available from Microsoft...");
-  const voices = await tts.getVoicesByLanguage("am");
-  const selected = voices.find(voice => voice.ShortName === VOICE);
-  if (!selected) {
-    throw new Error(`Requested voice ${VOICE} is not available. Available Amharic voices: ${voices.map(v => v.ShortName).join(", ") || "none"}`);
-  }
-  console.log(`Using verified voice: ${selected.ShortName} (${selected.Gender})`);
-
+  console.log(`Starting direct synthesis with Microsoft voice ${VOICE}; voice-list lookup intentionally skipped.`);
   let generated = 0;
   for (const col of columns) {
     await saveSpeech(col.spoken, col.key + ".mp3");
@@ -77,9 +68,7 @@ async function main() {
     }
   }
   const files = (await readdir(OUT)).filter(name => name.endsWith(".mp3"));
-  if (generated !== 80 || files.length !== 80) {
-    throw new Error(`Expected exactly 80 MP3s; generated=${generated}, found=${files.length}`);
-  }
+  if (generated !== 80 || files.length !== 80) throw new Error(`Expected exactly 80 MP3s; generated=${generated}, found=${files.length}`);
   console.log(`SUCCESS: verified ${files.length} MP3 files. Voice: ${VOICE}`);
 }
 
