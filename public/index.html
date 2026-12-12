@@ -795,46 +795,33 @@ function amharicNumber(n){
  const base=Math.floor(n/10)*10;
  return tens[base]+(n%10?" "+ones[n%10]:"");
 }
-let speechUnlocked=false;
-function unlockBallSpeech(){
- if(speechUnlocked||!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")return;
- try{
-  const silent=new SpeechSynthesisUtterance(" ");
-  silent.volume=0;
-  silent.lang="en-US";
-  window.speechSynthesis.speak(silent);
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.resume();
-  speechUnlocked=true;
- }catch(e){console.warn("Speech unlock failed",e);}
+let audioUnlocked=false;
+let activeBallAudio=null;
+function unlockBallAudio(){
+ if(audioUnlocked)return;
+ const probe=new Audio("/audio/balls/B1.mp3");
+ probe.preload="auto";
+ probe.volume=0;
+ probe.play().then(()=>{probe.pause();probe.currentTime=0;audioUnlocked=true;}).catch(()=>{});
 }
-document.addEventListener("pointerdown",unlockBallSpeech,{once:true,passive:true});
-document.addEventListener("touchstart",unlockBallSpeech,{once:true,passive:true});
+document.addEventListener("pointerdown",unlockBallAudio,{once:true,passive:true});
+document.addEventListener("touchstart",unlockBallAudio,{once:true,passive:true});
 function speakLatestBall(number,roundId){
- if(!soundEnabled||number==null||!window.speechSynthesis||typeof SpeechSynthesisUtterance==="undefined")return;
+ if(!soundEnabled||number==null)return;
  const n=Number(number);
- if(!Number.isFinite(n)||n<1||n>75)return;
+ if(!Number.isInteger(n)||n<1||n>75)return;
  const key=String(roundId)+":"+String(n);
  if(key===lastSpokenBallKey)return;
  lastSpokenBallKey=key;
- const letter=n<=15?"ቢ":n<=30?"አይ":n<=45?"ኤን":n<=60?"ጂ":"ኦ";
- try{
-  const voices=window.speechSynthesis.getVoices();
-  const amharicVoices=voices.filter(v=>/^am(-|_)/i.test(v.lang));
-  // Prefer a voice whose name explicitly identifies it as male; Android does
-  // not expose voice gender consistently, so otherwise use the available Amharic voice.
-  const amharicVoice=amharicVoices.find(v=>/\b(male|man|masculine)\b/i.test(v.name))||amharicVoices[0];
-  const utterance=new SpeechSynthesisUtterance(letter+" "+amharicNumber(n));
-  utterance.lang=amharicVoice?.lang||"am-ET";
-  utterance.rate=0.88;
-  utterance.pitch=0.85;
-  utterance.volume=1;
-  if(amharicVoice)utterance.voice=amharicVoice;
-  window.speechSynthesis.resume();
-  window.speechSynthesis.speak(utterance);
- }catch(e){console.warn("Amharic ball voice unavailable",e);}
+ const letter=n<=15?"B":n<=30?"I":n<=45?"N":n<=60?"G":"O";
+ const audio=new Audio("/audio/balls/"+letter+n+".mp3");
+ audio.preload="auto";
+ audio.volume=1;
+ if(activeBallAudio){activeBallAudio.pause();activeBallAudio.currentTime=0;}
+ activeBallAudio=audio;
+ audio.play().catch(error=>console.warn("Bingo audio could not play:",error));
 }
-$("soundToggle").addEventListener("click",()=>{soundEnabled=!soundEnabled;localStorage.setItem("victorSoundEnabled",String(soundEnabled));if(!soundEnabled&&window.speechSynthesis)window.speechSynthesis.cancel();syncSoundControl();});
+$("soundToggle").addEventListener("click",()=>{soundEnabled=!soundEnabled;localStorage.setItem("victorSoundEnabled",String(soundEnabled));if(!soundEnabled&&activeBallAudio){activeBallAudio.pause();activeBallAudio.currentTime=0;}syncSoundControl();});
 syncSoundControl();
 function renderBalls(s){
  renderWinningPatterns();
