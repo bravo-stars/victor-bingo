@@ -26,23 +26,36 @@ function amharicNumber(n) {
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function saveSpeech(text, filename) {
-  const communicate = new Communicate(text, {
-    voice: VOICE,
-    rate: "-12%",
-    volume: "+0%",
-    pitch: "-2Hz",
-  });
-  const chunks = [];
-  for await (const chunk of communicate.stream()) {
-    if (chunk.type === "audio" && chunk.data?.length) chunks.push(Buffer.from(chunk.data));
+  let lastError;
+  for (let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      console.log(`Generating ${filename} (attempt ${attempt}/3) with ${VOICE}...`);
+      const communicate = new Communicate(text, {
+        voice: VOICE,
+        rate: "-12%",
+        volume: "+0%",
+        pitch: "-2Hz",
+        connectionTimeout: 20000,
+      });
+      const chunks = [];
+      for await (const chunk of communicate.stream()) {
+        if (chunk.type === "audio" && chunk.data?.length) chunks.push(Buffer.from(chunk.data));
+      }
+      const audio = Buffer.concat(chunks);
+      if (audio.length < 1000) {
+        throw new Error(`No usable audio for ${filename}; received ${audio.length} bytes`);
+      }
+      await writeFile(path.join(OUT, filename), audio);
+      const saved = await stat(path.join(OUT, filename));
+      console.log(`Saved ${filename}: ${saved.size} bytes`);
+      return;
+    } catch (error) {
+      lastError = error;
+      console.error(`Attempt ${attempt} failed for ${filename}:`, error?.message || error);
+      if (attempt < 3) await wait(1500 * attempt);
+    }
   }
-  const audio = Buffer.concat(chunks);
-  if (audio.length < 1000) {
-    throw new Error(`No usable audio for ${filename}; received ${audio.length} bytes`);
-  }
-  await writeFile(path.join(OUT, filename), audio);
-  const saved = await stat(path.join(OUT, filename));
-  console.log(`Saved ${filename}: ${saved.size} bytes`);
+  throw new Error(`Failed to generate ${filename} after 3 attempts: ${lastError?.message || lastError}`);
 }
 
 async function main() {
