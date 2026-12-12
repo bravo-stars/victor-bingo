@@ -21,8 +21,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Install Edge TTS generator
-        run: npm install --no-save --package-lock=false edge-tts-universal
+      - name: Install current Edge TTS client
+        run: npm install --no-save --package-lock=false @andresaya/edge-tts
       - name: Generate 80 Amharic MP3 files
         run: node scripts/generate-bingo-audio.mjs
       - name: Verify all 80 MP3 files exist
