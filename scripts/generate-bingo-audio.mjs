@@ -64,7 +64,9 @@ async function main() {
   }
   console.log(`SUCCESS: verified ${files.length} MP3 files. Voice: ${VOICE}`);
 }
-main().catch(error => {
+try {
+  await main();
+} catch (error) {
   console.error("Amharic audio generation FAILED:", error);
-  process.exit(1);
-});
+  process.exitCode = 1;
+}
