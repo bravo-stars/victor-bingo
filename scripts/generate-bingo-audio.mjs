@@ -64,9 +64,13 @@ async function main() {
   }
   console.log(`SUCCESS: verified ${files.length} MP3 files. Voice: ${VOICE}`);
 }
+// Keep Node's event loop alive while the TTS WebSocket is waiting for audio.
+const keepAlive = setInterval(() => {}, 1000);
 try {
   await main();
 } catch (error) {
   console.error("Amharic audio generation FAILED:", error);
   process.exitCode = 1;
+} finally {
+  clearInterval(keepAlive);
 }
