@@ -7,6 +7,17 @@ const BALL_INTERVAL_MS = Math.max(1000, Number(process.env.BALL_INTERVAL_MS || 6
 const RESULT_SECONDS = 10;
 const MAX_TICKETS_PER_USER = 2;
 
+async function getGameConfig() {
+  const result = await pool.query("SELECT key,value FROM app_settings WHERE key = ANY($1::text[])", [["ticket_price_cents","countdown_seconds","ball_interval_ms","max_tickets_per_user"]]);
+  const values = Object.fromEntries(result.rows.map(row => [row.key, Number(row.value)]));
+  return {
+    ticketPriceCents: Number.isSafeInteger(values.ticket_price_cents) && values.ticket_price_cents > 0 ? values.ticket_price_cents : TICKET_PRICE_CENTS,
+    countdownSeconds: Number.isSafeInteger(values.countdown_seconds) && values.countdown_seconds >= 5 ? values.countdown_seconds : COUNTDOWN_SECONDS,
+    ballIntervalMs: Number.isSafeInteger(values.ball_interval_ms) && values.ball_interval_ms >= 1000 ? values.ball_interval_ms : BALL_INTERVAL_MS,
+    maxTicketsPerUser: Number.isSafeInteger(values.max_tickets_per_user) && values.max_tickets_per_user >= 1 && values.max_tickets_per_user <= 2 ? values.max_tickets_per_user : MAX_TICKETS_PER_USER
+  };
+}
+
 function shuffledSample(min, max, count) {
   const values = Array.from({ length: max - min + 1 }, (_, i) => min + i);
   for (let i = values.length - 1; i > 0; i--) {
@@ -49,6 +60,7 @@ function winningPattern(card, called, marked = called) {
 }
 
 async function gameTick() {
+  const config = await getGameConfig();
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
@@ -61,7 +73,7 @@ async function gameTick() {
         (!round.display_until || new Date(round.display_until).getTime() <= now))) {
       result = await client.query(
         "INSERT INTO game_rounds(status,countdown_ends_at) VALUES ('waiting', NOW() + ($1 * INTERVAL '1 second')) RETURNING *",
-        [COUNTDOWN_SECONDS]
+        [config.countdownSeconds]
       );
       round = result.rows[0];
     } else if (round.status === "waiting" &&
@@ -76,7 +88,7 @@ async function gameTick() {
         // Empty lobby: keep the same waiting round and restart its 30-second timer.
         await client.query(
           "UPDATE game_rounds SET countdown_ends_at=NOW()+($2 * INTERVAL '1 second') WHERE id=$1",
-          [round.id, COUNTDOWN_SECONDS]
+          [round.id, config.countdownSeconds]
         );
       } else {
         await client.query(
@@ -89,7 +101,7 @@ async function gameTick() {
       const lastAt = round.last_ball_at
         ? new Date(round.last_ball_at).getTime()
         : new Date(round.started_at).getTime();
-      if (now - lastAt >= BALL_INTERVAL_MS) await drawNextBall(client, round.id);
+      if (now - lastAt >= config.ballIntervalMs) await drawNextBall(client, round.id);
     }
     await client.query("COMMIT");
   } catch (error) {
@@ -134,6 +146,7 @@ async function drawNextBall(client, roundId) {
 }
 
 async function claimBingo(telegramId, requestedTicketId, requestedMarkedNumbers) {
+  const config = await getGameConfig();
   const ticketId = Number(requestedTicketId);
   if (!Number.isSafeInteger(ticketId) || ticketId < 1) throw new Error("INVALID_CLAIM");
   if (!Array.isArray(requestedMarkedNumbers)) throw new Error("INVALID_CLAIM");
@@ -174,7 +187,7 @@ async function claimBingo(telegramId, requestedTicketId, requestedMarkedNumbers)
       "SELECT COUNT(*)::int AS n FROM round_tickets WHERE round_id=$1",
       [round.id]
     );
-    const poolCents = Number(soldResult.rows[0].n) * TICKET_PRICE_CENTS;
+    const poolCents = Number(soldResult.rows[0].n) * config.ticketPriceCents;
     const prizeCents = Math.floor(poolCents * 0.80);
     const houseCents = poolCents - prizeCents;
 
@@ -205,6 +218,7 @@ async function claimBingo(telegramId, requestedTicketId, requestedMarkedNumbers)
 }
 
 async function buyTickets(telegramId, requestedCardNumbers) {
+  const config = await getGameConfig();
   if (!Array.isArray(requestedCardNumbers) ||
       requestedCardNumbers.length < 1 ||
       requestedCardNumbers.length > 2) {
@@ -238,7 +252,7 @@ async function buyTickets(telegramId, requestedCardNumbers) {
       "SELECT COUNT(*)::int AS n FROM round_tickets WHERE round_id=$1 AND user_id=$2",
       [round.id, user.id]
     );
-    if (Number(ownedResult.rows[0].n) + numbers.length > MAX_TICKETS_PER_USER) {
+    if (Number(ownedResult.rows[0].n) + numbers.length > config.maxTicketsPerUser) {
       throw new Error("MAX_TICKETS");
     }
 
@@ -248,7 +262,7 @@ async function buyTickets(telegramId, requestedCardNumbers) {
     );
     if (occupied.rowCount) throw new Error("CARD_SOLD");
 
-    const totalCost = numbers.length * TICKET_PRICE_CENTS;
+    const totalCost = numbers.length * config.ticketPriceCents;
     if (Number(user.wallet_cents) < totalCost) throw new Error("INSUFFICIENT_BALANCE");
 
     const tickets = [];
@@ -261,7 +275,7 @@ async function buyTickets(telegramId, requestedCardNumbers) {
       const ticket = inserted.rows[0];
       await client.query(
         "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'ticket_purchase',$2,$3,$4)",
-        [user.id, -TICKET_PRICE_CENTS, `ticket-${ticket.id}`, `Cartela #${cardNumber}`]
+        [user.id, -config.ticketPriceCents, `ticket-${ticket.id}`, `Cartela #${cardNumber}`]
       );
       tickets.push(ticket);
     }
@@ -348,6 +362,7 @@ async function previewCard(telegramId, requestedCardNumber) {
 }
 
 async function getGameState(user) {
+  const config = await getGameConfig();
   const [roundResult, walletResult] = await Promise.all([
     pool.query("SELECT * FROM game_rounds ORDER BY id DESC LIMIT 1"),
     pool.query("SELECT wallet_cents FROM users WHERE id=$1", [user.id])
@@ -388,7 +403,7 @@ async function getGameState(user) {
   if (round.status === "drawing") {
     const base = round.last_ball_at || round.started_at;
     drawCountdown = Math.max(0, Math.ceil(
-      (new Date(base).getTime() + BALL_INTERVAL_MS - Date.now()) / 1000
+      (new Date(base).getTime() + config.ballIntervalMs - Date.now()) / 1000
     ));
   }
 
@@ -396,7 +411,7 @@ async function getGameState(user) {
   const soldCount = Number(sold.rows[0].n);
   // DERASH is the players' 80% share of all Cartela sales.
   // Keep the same calculation during the round and after it completes.
-  const derashCents = Math.floor(soldCount * TICKET_PRICE_CENTS * 0.80);
+  const derashCents = Math.floor(soldCount * config.ticketPriceCents * 0.80);
 
   return {
     round: {
@@ -425,5 +440,5 @@ async function getGameState(user) {
 module.exports = {
   gameTick, buyTicket, buyTickets, cancelTicket, previewCard, getGameState, claimBingo,
   TICKET_PRICE_CENTS, COUNTDOWN_SECONDS,
-  BALL_INTERVAL_MS, RESULT_SECONDS, MAX_TICKETS_PER_USER
+  BALL_INTERVAL_MS, RESULT_SECONDS, MAX_TICKETS_PER_USER, getGameConfig
 };
