@@ -1,6 +1,6 @@
 const express = require("express");
 const { Server } = require("socket.io");
-const { Bot, InlineKeyboard, InputFile } = require("grammy");
+const { Bot, InlineKeyboard, ReplyKeyboard, ReplyKeyboardRemove, InputFile } = require("grammy");
 const { pool, testDbConnection, migrateDatabase } = require("./db");
 const { requireTelegramUser, verifyTelegramInitData } = require("./auth");
 const { gameTick, buyTickets, cancelTicket, previewCard, getGameState, claimBingo } = require("./game");
@@ -381,11 +381,7 @@ if (BOT_TOKEN) {
       } finally { client.release(); }
     }
   });
-  bot.command("start", async ctx => {
-    await pool.query(
-      "INSERT INTO users(telegram_id,first_name,username) VALUES($1,$2,$3) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username",
-      [String(ctx.from.id),ctx.from.first_name || "Player",ctx.from.username || null]
-    );
+  const sendMainMenu = async ctx => {
     const keyboard = new InlineKeyboard().webApp("🎮 Play Victor Bingo", BASE_URL + "/").row()
       .text("💰 My balance", "wallet:balance").row()
       .text("💳 Deposit", "wallet:deposit").row()
@@ -393,7 +389,37 @@ if (BOT_TOKEN) {
       .text("📜 Transaction history", "wallet:history").row()
       .text("📖 Instruction", "instruction").row()
       .text("📝 Register", "register");
-    await ctx.reply("🎉 Welcome to Victor Bingo!\n\nCartela: 10 ETB\nSelect an option from the menu below:",{reply_markup:keyboard});
+    return ctx.reply("🎉 Welcome to Victor Bingo!\\n\\nCartela: 10 ETB\\nSelect an option from the menu below:",{reply_markup:keyboard});
+  };
+  bot.command("start", async ctx => {
+    await pool.query(
+      "INSERT INTO users(telegram_id,first_name,username) VALUES($1,$2,$3) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username",
+      [String(ctx.from.id),ctx.from.first_name || "Player",ctx.from.username || null]
+    );
+    const player = await pool.query("SELECT phone_number FROM users WHERE telegram_id=$1",[String(ctx.from.id)]);
+    if (!player.rows[0]?.phone_number) {
+      const keyboard = new ReplyKeyboard().requestContact("📱 Share My Phone Number").resized().oneTime();
+      return ctx.reply(
+        "📱 Hey there!\\n\\nBefore you can play Victor Bingo, please share your own phone number. Tap the button below to get started.\\n\\n📱 እንኳን ወደ Victor Bingo በደህና መጡ! ለመጫወት የራስዎን ስልክ ቁጥር ያጋሩ።",
+        {reply_markup:keyboard}
+      );
+    }
+    return sendMainMenu(ctx);
+  });
+  bot.on("message:contact", async ctx => {
+    const contact = ctx.message.contact;
+    if (!contact || String(contact.user_id || "") !== String(ctx.from.id)) {
+      const keyboard = new ReplyKeyboard().requestContact("📱 Share My Phone Number").resized().oneTime();
+      return ctx.reply("Please tap the button to share your own phone number. Forwarded contacts are not accepted.",{reply_markup:keyboard});
+    }
+    const phone = String(contact.phone_number || "").replace(/[\\s().-]/g,"").slice(0,32);
+    if (!phone || phone.length < 7) return ctx.reply("I could not read a valid phone number. Please share it again.");
+    await pool.query(
+      "INSERT INTO users(telegram_id,first_name,username,phone_number) VALUES($1,$2,$3,$4) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username,phone_number=EXCLUDED.phone_number",
+      [String(ctx.from.id),ctx.from.first_name || "Player",ctx.from.username || null,phone]
+    );
+    await ctx.reply("✅ Phone number verified and saved. Welcome to Victor Bingo!",{reply_markup:new ReplyKeyboardRemove()});
+    return sendMainMenu(ctx);
   });
   bot.callbackQuery("instruction", async ctx => {
     await ctx.answerCallbackQuery();
