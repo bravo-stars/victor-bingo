@@ -294,6 +294,13 @@ if (BOT_TOKEN) {
       return ctx.reply("❌ " + error.message);
     } finally { client.release(); }
   });
+  bot.callbackQuery(/^admin:phone:(\\d{5,20})$/, async ctx => {
+    if (!isAdmin(ctx)) return ctx.answerCallbackQuery({text:"Admin access denied.",show_alert:true});
+    const telegramId = ctx.match[1];
+    const result = await pool.query("SELECT phone_number FROM users WHERE telegram_id=$1",[telegramId]);
+    const phone = result.rows[0]?.phone_number;
+    await ctx.answerCallbackQuery({text:phone ? "📱 "+phone : "No phone number was shared.",show_alert:true});
+  });
   bot.on("message:text", async (ctx,next) => {
     const state = walletSteps.get(String(ctx.from.id));
     if (!state) return next();
@@ -455,6 +462,7 @@ if (BOT_TOKEN) {
     return "<b>"+clean(title)+"</b>\n<pre>"+top+"\n"+line(headers)+"\n"+rule+"\n"+rows.map(line).join("\n")+"\n"+bottom+"</pre>";
   };
   const isAdmin = ctx => ADMIN_ID && String(ctx.from.id) === ADMIN_ID;
+  const maskPhone = phone => { const p=String(phone || ""); return p.length < 5 ? (p ? "••••" : "Not shared") : p.slice(0,3)+"••••"+p.slice(-2); };
   bot.command("admin", async ctx => {
     if (!isAdmin(ctx)) return ctx.reply("⛔ Admin access denied.\\nYour Telegram ID: " + ctx.from.id + "\\nAdmin ID setting: " + (ADMIN_ID ? "configured but does not match" : "missing") + "\\nSend /myid and compare this ID with Render → Environment → ADMIN_TELEGRAM_ID.");
     await ctx.reply("🛠 VICTOR BINGO · ADMIN PANEL\n\nChoose what you want to manage:", {reply_markup:adminMenu()});
@@ -554,12 +562,13 @@ if (BOT_TOKEN) {
       const tx = await pool.query("SELECT type,amount_cents,note,created_at FROM wallet_transactions WHERE user_id=$1 ORDER BY id DESC LIMIT 10",[u.id]);
       const history = tx.rows.map(t=>(Number(t.amount_cents)>=0?"+":"")+(Number(t.amount_cents)/100).toFixed(2)+" ETB · "+t.type+(t.note?" · "+t.note:""));
       return ctx.reply("👤 USER PROFILE\\nName: "+(u.first_name || "Player")+
-        "\\n📱 Phone Number: "+(u.phone_number || "Not shared")+
+        "\\nUsername: "+(u.username ? "@"+u.username : "Not set")+
+        "\\n📱 Phone Number: "+maskPhone(u.phone_number)+
         "\\nTelegram ID: "+u.telegram_id+
         "\\nWallet: "+(Number(u.wallet_cents)/100).toFixed(2)+" ETB"+
         "\\nJoined: "+new Date(u.created_at).toLocaleString()+
         "\\n\\nRecent transactions:\\n"+(history.join("\\n") || "No transactions."),
-        {reply_markup:adminMenu()});
+        {reply_markup:new InlineKeyboard().text("👁 Show Phone Number","admin:phone:"+u.telegram_id).row().text("🔙 Admin Menu","admin:users")});
     }
     if (state.kind === "adjust_amount") {
       if (!/^[+-]\\d+(?:\\.\\d{1,2})?$/.test(value)) return ctx.reply("Use a signed amount, e.g. +100 or -25.50 ETB:");
