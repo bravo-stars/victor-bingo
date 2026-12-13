@@ -299,6 +299,7 @@ async function buyTickets(telegramId, requestedCardNumbers) {
 }
 
 async function cancelTicket(telegramId, requestedTicketId) {
+  const config = await getGameConfig();
   const ticketId = Number(requestedTicketId);
   if (!Number.isSafeInteger(ticketId) || ticketId < 1) throw new Error("INVALID_TICKET");
   const client = await pool.connect();
@@ -321,14 +322,14 @@ async function cancelTicket(telegramId, requestedTicketId) {
     await client.query("DELETE FROM round_tickets WHERE id=$1", [ticket.id]);
     await client.query(
       "UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",
-      [TICKET_PRICE_CENTS, ticket.user_id]
+      [config.ticketPriceCents, ticket.user_id]
     );
     await client.query(
       "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'ticket_refund',$2,$3,$4)",
-      [ticket.user_id, TICKET_PRICE_CENTS, "ticket-refund-"+ticket.id, "Refund for cancelled Cartela #"+ticket.card_number]
+      [ticket.user_id, config.ticketPriceCents, "ticket-refund-"+ticket.id, "Refund for cancelled Cartela #"+ticket.card_number]
     );
     await client.query("COMMIT");
-    return {balanceCents:Number(userResult.rows[0].wallet_cents)+TICKET_PRICE_CENTS};
+    return {balanceCents:Number(userResult.rows[0].wallet_cents)+config.ticketPriceCents};
   } catch(error) {
     await client.query("ROLLBACK");
     throw error;
