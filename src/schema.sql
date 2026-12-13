@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS users (
   telegram_id TEXT UNIQUE NOT NULL,
   first_name TEXT NOT NULL DEFAULT 'Player',
   username TEXT,
+  phone_number TEXT,
   wallet_cents BIGINT NOT NULL DEFAULT 0 CHECK (wallet_cents >= 0),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
@@ -81,3 +82,4 @@ CREATE TABLE IF NOT EXISTS app_settings (
 INSERT INTO app_settings(key,value) VALUES
   ('ticket_price_cents','1000'),('countdown_seconds','30'),('ball_interval_ms','6000'),('max_tickets_per_user','2')
 ON CONFLICT(key) DO NOTHING;
+\nALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number TEXT;\n
