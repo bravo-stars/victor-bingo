@@ -66,4 +66,36 @@ router.get("/winners",async(req,res)=>{
     res.json({winners:result.rows.flatMap(r=>(r.winners||[]).map(w=>({roundId:r.id,name:w.name||"Player",cardNumber:w.cardNumber||"—",prizeCents:Number(w.prizeCents||0),pattern:w.pattern||"Bingo",completedAt:r.completed_at})))});
   }catch(error){res.status(500).json({error:"Could not load winners."});}
 });
+
+router.get("/game",async(req,res)=>{
+  try{
+    const [current,balls,rounds]=await Promise.all([
+      pool.query("SELECT r.id,r.status,r.countdown_ends_at,r.started_at,r.last_ball_at,r.prize_pool_cents,r.house_cents,r.completed_at,(SELECT COUNT(*)::int FROM round_tickets t WHERE t.round_id=r.id) AS sold,(SELECT COUNT(DISTINCT user_id)::int FROM round_tickets t WHERE t.round_id=r.id) AS players,(SELECT COUNT(*)::int FROM drawn_balls b WHERE b.round_id=r.id) AS balls FROM game_rounds r ORDER BY r.id DESC LIMIT 1"),
+      pool.query("SELECT number,draw_order,created_at FROM drawn_balls WHERE round_id=(SELECT id FROM game_rounds ORDER BY id DESC LIMIT 1) ORDER BY draw_order"),
+      pool.query("SELECT id,status,created_at,started_at,completed_at,prize_pool_cents,house_cents,(SELECT COUNT(*)::int FROM round_tickets t WHERE t.round_id=r.id) AS sold,(SELECT COUNT(*)::int FROM drawn_balls b WHERE b.round_id=r.id) AS balls FROM game_rounds r ORDER BY id DESC LIMIT 20")
+    ]);
+    res.json({current:current.rows[0]||null,drawnBalls:balls.rows,rounds:rounds.rows});
+  }catch(error){console.error("Admin game view failed:",error);res.status(500).json({error:"Could not load game control data."});}
+});
+router.get("/reports",async(req,res)=>{
+  try{
+    const [totals,daily,methods,topPlayers]=await Promise.all([
+      pool.query("SELECT COALESCE(SUM(CASE WHEN type='ticket_purchase' THEN -amount_cents ELSE 0 END),0)::bigint AS ticket_sales,COALESCE(SUM(CASE WHEN type='deposit' THEN amount_cents ELSE 0 END),0)::bigint AS deposits,COALESCE(SUM(CASE WHEN type='prize' THEN amount_cents ELSE 0 END),0)::bigint AS prizes,COUNT(*) FILTER(WHERE type='ticket_purchase')::int AS tickets FROM wallet_transactions"),
+      pool.query("SELECT to_char(d.day,'YYYY-MM-DD') AS day,COALESCE(SUM(-w.amount_cents) FILTER(WHERE w.type='ticket_purchase'),0)::bigint AS sales,COUNT(w.id) FILTER(WHERE w.type='ticket_purchase')::int AS tickets FROM generate_series(date_trunc('day',NOW())-INTERVAL '29 days',date_trunc('day',NOW()),INTERVAL '1 day') d(day) LEFT JOIN wallet_transactions w ON date_trunc('day',w.created_at)=d.day GROUP BY d.day ORDER BY d.day"),
+      pool.query("SELECT method,kind,status,COUNT(*)::int AS requests,COALESCE(SUM(amount_cents),0)::bigint AS amount FROM payment_requests GROUP BY method,kind,status ORDER BY method,kind,status"),
+      pool.query("SELECT u.first_name,u.telegram_id,COUNT(t.id)::int AS tickets,COALESCE(SUM(-w.amount_cents),0)::bigint AS spent FROM users u LEFT JOIN round_tickets t ON t.user_id=u.id LEFT JOIN wallet_transactions w ON w.user_id=u.id AND w.type='ticket_purchase' GROUP BY u.id ORDER BY tickets DESC LIMIT 10")
+    ]);
+    res.json({totals:totals.rows[0],daily:daily.rows,paymentBreakdown:methods.rows,topPlayers:topPlayers.rows});
+  }catch(error){console.error("Admin reports failed:",error);res.status(500).json({error:"Could not load reports."});}
+});
+router.get("/settings",async(req,res)=>{
+  try{
+    const [users,round]=await Promise.all([
+      pool.query("SELECT COUNT(*)::int AS total FROM users"),
+      pool.query("SELECT id,status FROM game_rounds ORDER BY id DESC LIMIT 1")
+    ]);
+    res.json({service:"Victor Bingo",adminTelegramId:ADMIN_ID?"Configured":"Missing",database:process.env.DATABASE_URL?"Configured":"Missing",bot:process.env.BOT_TOKEN?"Configured":"Missing",baseUrl:process.env.RENDER_EXTERNAL_URL||"https://victor-bingo.onrender.com",ticketPriceCents:1000,countdownSeconds:30,ballIntervalMs:Math.max(1000,Number(process.env.BALL_INTERVAL_MS||6000)),maxTicketsPerPlayer:2,totalUsers:users.rows[0].total,currentRound:round.rows[0]||null,editableInDashboard:false});
+  }catch(error){res.status(500).json({error:"Could not load system settings."});}
+});
+
 module.exports=router;
