@@ -389,7 +389,7 @@ if (BOT_TOKEN) {
       .text("📜 Transaction history", "wallet:history").row()
       .text("📖 Instruction", "instruction").row()
       .text("📝 Register", "register");
-    return ctx.reply("🎉 Welcome to Victor Bingo!\\n\\nCartela: 10 ETB\\nSelect an option from the menu below:",{reply_markup:keyboard});
+    return ctx.reply("🎉 Welcome to Victor Bingo!\n\nCartela: 10 ETB\nSelect an option from the menu below:",{reply_markup:keyboard});
   };
   bot.command("start", async ctx => {
     await pool.query(
@@ -400,7 +400,7 @@ if (BOT_TOKEN) {
     if (!player.rows[0]?.phone_number) {
       const keyboard = new Keyboard().requestContact("📱 Share My Phone Number").resized().oneTime();
       return ctx.reply(
-        "📱 Hey there!\\n\\nBefore you can play Victor Bingo, please share your own phone number. Tap the button below to get started.\\n\\n📱 እንኳን ወደ Victor Bingo በደህና መጡ! ለመጫወት የራስዎን ስልክ ቁጥር ያጋሩ።",
+        "📱 Hey there!\n\nBefore you can play Victor Bingo, please share your own phone number. Tap the button below to get started.\n\n📱 እንኳን ወደ Victor Bingo በደህና መጡ! ለመጫወት የራስዎን ስልክ ቁጥር ያጋሩ።",
         {reply_markup:keyboard}
       );
     }
@@ -412,7 +412,7 @@ if (BOT_TOKEN) {
       const keyboard = new Keyboard().requestContact("📱 Share My Phone Number").resized().oneTime();
       return ctx.reply("Please tap the button to share your own phone number. Forwarded contacts are not accepted.",{reply_markup:keyboard});
     }
-    const phone = String(contact.phone_number || "").replace(/[\\s().-]/g,"").slice(0,32);
+    const phone = String(contact.phone_number || "").replace(/[\s().-]/g,"").slice(0,32);
     if (!phone || phone.length < 7) return ctx.reply("I could not read a valid phone number. Please share it again.");
     await pool.query(
       "INSERT INTO users(telegram_id,first_name,username,phone_number) VALUES($1,$2,$3,$4) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username,phone_number=EXCLUDED.phone_number",
