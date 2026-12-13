@@ -556,6 +556,7 @@ if (BOT_TOKEN) {
       return ctx.reply("👤 USER PROFILE\\nName: "+(u.first_name || "Player")+
         "\\nUsername: "+(u.username?"@"+u.username:"—")+
         "\\nTelegram ID: "+u.telegram_id+
+        "\\n📱 Phone: "+(u.phone_number || "Not shared")+
         "\\nWallet: "+(Number(u.wallet_cents)/100).toFixed(2)+" ETB"+
         "\\nJoined: "+new Date(u.created_at).toLocaleString()+
         "\\n\\nRecent transactions:\\n"+(history.join("\\n") || "No transactions."),
@@ -594,13 +595,14 @@ if (BOT_TOKEN) {
     if (!isAdmin(ctx)) return ctx.reply("⛔ Admin access denied.");
     const telegramId = String(ctx.match || "").trim();
     if (!/^\\d{5,20}$/.test(telegramId)) return ctx.reply("Usage: /player TELEGRAM_ID");
-    const result = await pool.query("SELECT id,telegram_id,first_name,username,wallet_cents,created_at FROM users WHERE telegram_id=$1",[telegramId]);
+    const result = await pool.query("SELECT id,telegram_id,first_name,username,phone_number,wallet_cents,created_at FROM users WHERE telegram_id=$1",[telegramId]);
     if (!result.rows[0]) return ctx.reply("Player not found.");
     const u = result.rows[0];
     const tx = await pool.query("SELECT type,amount_cents,note FROM wallet_transactions WHERE user_id=$1 ORDER BY id DESC LIMIT 10",[u.id]);
     return ctx.reply("👤 PLAYER DETAILS\nName: "+u.first_name+
       "\nUsername: "+(u.username ? "@"+u.username : "—")+
       "\nTelegram ID: "+u.telegram_id+
+      "\n📱 Phone: "+(u.phone_number || "Not shared")+
       "\nWallet: "+(Number(u.wallet_cents)/100).toFixed(2)+" ETB"+
       "\nJoined: "+new Date(u.created_at).toLocaleString()+
       "\n\nRecent transactions:\n"+(tx.rows.map(t=>(Number(t.amount_cents)>=0?"+":"")+(Number(t.amount_cents)/100).toFixed(2)+" ETB · "+t.type+(t.note?" · "+t.note:"")).join("\n") || "None"));
