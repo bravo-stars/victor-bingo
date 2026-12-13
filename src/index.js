@@ -14,6 +14,7 @@ const BASE_URL = process.env.RENDER_EXTERNAL_URL || "https://victor-bingo.onrend
 
 app.use(express.json({ limit: "10mb" }));
 app.use(express.static("public"));
+app.use("/api/admin", require("./admin"));
 
 app.get("/health", (req,res) => res.json({ok:true,service:"victor-bingo"}));
 app.get("/api/config", (req,res) => res.json({
@@ -407,6 +408,7 @@ if (BOT_TOKEN) {
     await ctx.reply("✅ You are registered in Victor Bingo!\nYour Telegram account is linked to your Wallet.");
   });
   const adminMenu = () => new InlineKeyboard()
+    .webApp("📊 Open Admin Dashboard", BASE_URL + "/admin.html").row()
     .text("📊 Overview", "admin:dashboard").row()
     .text("👥 User Management", "admin:users").row()
     .text("➕➖ Manual Balance Adjustment", "admin:adjust").row()
