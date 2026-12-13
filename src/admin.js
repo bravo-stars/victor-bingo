@@ -1,0 +1,69 @@
+const express = require("express");
+const { pool } = require("./db");
+const { verifyTelegramInitData } = require("./auth");
+const router = express.Router();
+const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID || process.env.ADMIN_ID || "").trim();
+router.use((req,res,next) => {
+  const tg = verifyTelegramInitData(req.get("X-Telegram-Init-Data") || "");
+  if (!tg?.id || !ADMIN_ID || String(tg.id) !== ADMIN_ID) return res.status(403).json({error:"Admin access denied. Open this page from the authorized Victor Bingo admin Telegram account."});
+  req.adminTelegramId = String(tg.id); next();
+});
+router.get("/overview", async (req,res) => {
+  try {
+    const [users,active,wallets,pending,sales,house,winners,round,chart] = await Promise.all([
+      pool.query("SELECT COUNT(*)::int AS total FROM users"),
+      pool.query("SELECT COUNT(DISTINCT user_id)::int AS total FROM round_tickets WHERE created_at > NOW() - INTERVAL '24 hours'"),
+      pool.query("SELECT COALESCE(SUM(wallet_cents),0)::bigint AS total FROM users"),
+      pool.query("SELECT COUNT(*)::int AS total FROM payment_requests WHERE status='pending'"),
+      pool.query("SELECT COALESCE(SUM(amount_cents),0)::bigint AS total FROM wallet_transactions WHERE type='ticket_purchase'"),
+      pool.query("SELECT COALESCE(SUM(house_cents),0)::bigint AS total FROM game_rounds"),
+      pool.query("SELECT COALESCE(SUM(jsonb_array_length(winners)),0)::int AS total FROM game_rounds"),
+      pool.query("SELECT id,status,prize_pool_cents,house_cents,(SELECT COUNT(*) FROM round_tickets t WHERE t.round_id=r.id)::int AS sold FROM game_rounds r ORDER BY id DESC LIMIT 1"),
+      pool.query("SELECT to_char(day,'Dy') AS day, COALESCE(SUM(amount_cents),0)::bigint AS total FROM generate_series(date_trunc('day',NOW()) - INTERVAL '6 days',date_trunc('day',NOW()),INTERVAL '1 day') day LEFT JOIN wallet_transactions w ON date_trunc('day',w.created_at)=day AND w.type='ticket_purchase' GROUP BY day ORDER BY day")
+    ]);
+    res.json({totalUsers:users.rows[0].total,activePlayers:active.rows[0].total,walletTotalCents:Number(wallets.rows[0].total),pendingRequests:pending.rows[0].total,ticketSalesCents:Number(sales.rows[0].total),houseRevenueCents:Number(house.rows[0].total),totalWinners:winners.rows[0].total,currentRound:round.rows[0]||null,weeklySales:chart.rows.map(x=>({day:x.day,amountCents:Number(x.total)}))});
+  } catch(error) { console.error("Admin overview failed:",error); res.status(500).json({error:"Could not load dashboard overview."}); }
+});
+router.get("/payments",async(req,res)=>{
+  try { const status=["pending","approved","rejected"].includes(req.query.status)?req.query.status:"pending";
+    const result=await pool.query("SELECT p.id,p.kind,p.method,p.amount_cents,p.sender_reference,p.payout_account,p.proof_file_id,p.status,p.created_at,u.telegram_id,u.first_name,u.username FROM payment_requests p JOIN users u ON u.id=p.user_id WHERE p.status=$1 ORDER BY p.id DESC LIMIT 100",[status]);
+    res.json({payments:result.rows});
+  } catch(error){res.status(500).json({error:"Could not load payment requests."});}
+});
+router.post("/payments/:id/review",async(req,res)=>{
+  const id=Number(req.params.id),action=req.body?.action;
+  if(!Number.isSafeInteger(id)||id<1||!["approve","reject"].includes(action))return res.status(400).json({error:"Invalid payment review request."});
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const found=await client.query("SELECT * FROM payment_requests WHERE id=$1 FOR UPDATE",[id]),p=found.rows[0];
+    if(!p||p.status!=="pending")throw new Error("This request was already reviewed or does not exist.");
+    if(action==="approve"&&p.kind==="deposit"){
+      await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",[p.amount_cents,p.user_id]);
+      await client.query("INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'deposit',$2,$3,$4)",[p.user_id,p.amount_cents,"deposit-request-"+p.id,"Approved "+p.method+" deposit"]);
+    }
+    if(action==="reject"&&p.kind==="withdrawal"){
+      await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",[p.amount_cents,p.user_id]);
+      await client.query("INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'withdrawal_refund',$2,$3,$4)",[p.user_id,p.amount_cents,"withdrawal-refund-"+p.id,"Rejected withdrawal returned to Wallet"]);
+    }
+    await client.query("UPDATE payment_requests SET status=$2,admin_telegram_id=$3,reviewed_at=NOW() WHERE id=$1",[id,action==="approve"?"approved":"rejected",req.adminTelegramId]);
+    await client.query("COMMIT");res.json({ok:true,id,status:action==="approve"?"approved":"rejected"});
+  }catch(error){await client.query("ROLLBACK");res.status(400).json({error:error.message||"Could not review payment."});}
+  finally{client.release();}
+});
+router.get("/players",async(req,res)=>{
+  try{const q=String(req.query.q||"").trim().slice(0,80);
+    const result=await pool.query("SELECT u.id,u.telegram_id,u.first_name,u.username,u.wallet_cents,u.created_at,COUNT(t.id)::int AS tickets FROM users u LEFT JOIN round_tickets t ON t.user_id=u.id WHERE ($1='' OR u.telegram_id ILIKE $1 OR COALESCE(u.username,'') ILIKE $1 OR u.first_name ILIKE $1) GROUP BY u.id ORDER BY u.id DESC LIMIT 100",[q?"%"+q+"%":""]);
+    res.json({players:result.rows});
+  }catch(error){res.status(500).json({error:"Could not load players."});}
+});
+router.get("/transactions",async(req,res)=>{
+  try{const result=await pool.query("SELECT w.id,w.type,w.amount_cents,w.reference,w.note,w.created_at,u.telegram_id,u.first_name FROM wallet_transactions w JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 100");res.json({transactions:result.rows});}
+  catch(error){res.status(500).json({error:"Could not load transactions."});}
+});
+router.get("/winners",async(req,res)=>{
+  try{const result=await pool.query("SELECT id,winners,completed_at FROM game_rounds WHERE status='completed' AND winners <> '[]'::jsonb ORDER BY id DESC LIMIT 30");
+    res.json({winners:result.rows.flatMap(r=>(r.winners||[]).map(w=>({roundId:r.id,name:w.name||"Player",cardNumber:w.cardNumber||"—",prizeCents:Number(w.prizeCents||0),pattern:w.pattern||"Bingo",completedAt:r.completed_at})))});
+  }catch(error){res.status(500).json({error:"Could not load winners."});}
+});
+module.exports=router;
