@@ -494,11 +494,11 @@ if (BOT_TOKEN) {
         return ctx.reply(adminTable("📊 ADMIN DASHBOARD",["ITEM","VALUE"],rows),{parse_mode:"HTML",reply_markup:adminMenu()});
       }
       if (page === "pending") {
-        const result = await pool.query("SELECT p.id,p.kind,p.method,p.amount_cents,p.sender_reference,p.payout_account,p.proof_file_id,u.telegram_id,u.first_name FROM payment_requests p JOIN users u ON u.id=p.user_id WHERE p.status='pending' ORDER BY p.id LIMIT 20");
+        const result = await pool.query("SELECT p.id,p.kind,p.method,p.amount_cents,p.sender_reference,p.payout_account,p.proof_file_id,u.telegram_id,u.phone_number FROM payment_requests p JOIN users u ON u.id=p.user_id WHERE p.status='pending' ORDER BY p.id LIMIT 20");
         if (!result.rows.length) return ctx.reply("✅ No pending payment requests.",{reply_markup:adminMenu()});
         for (const p of result.rows) {
           const msg = adminTable("📥 PAYMENT REQUEST #"+p.id,["FIELD","DETAIL"],[
-            ["Type",p.kind.toUpperCase()],["Player",p.first_name || "Player"],
+            ["Type",p.kind.toUpperCase()],["Phone Number",p.phone_number || "Not shared"],
             ["Telegram ID",p.telegram_id],["Method",p.method.toUpperCase()],
             ["Amount",(Number(p.amount_cents)/100).toFixed(2)+" ETB"],
             ["Reference",p.sender_reference || "—"],["Payout",p.payout_account || "—"],
