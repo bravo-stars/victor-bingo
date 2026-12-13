@@ -187,7 +187,8 @@ async function claimBingo(telegramId, requestedTicketId, requestedMarkedNumbers)
       "SELECT COUNT(*)::int AS n FROM round_tickets WHERE round_id=$1",
       [round.id]
     );
-    const poolCents = Number(soldResult.rows[0].n) * config.ticketPriceCents;
+    const salesResult = await client.query("SELECT COALESCE(SUM(-w.amount_cents),0)::bigint AS total FROM round_tickets t JOIN wallet_transactions w ON w.reference='ticket-'||t.id WHERE t.round_id=$1",[round.id]);
+    const poolCents = Number(salesResult.rows[0].total);
     const prizeCents = Math.floor(poolCents * 0.80);
     const houseCents = poolCents - prizeCents;
 
@@ -310,11 +311,12 @@ async function cancelTicket(telegramId, requestedTicketId) {
     );
     if (!latest.rows[0]) throw new Error("ROUND_CLOSED");
     const ticketResult = await client.query(
-      "SELECT t.id,t.round_id,t.user_id,t.card_number FROM round_tickets t JOIN users u ON u.id=t.user_id WHERE t.id=$1 AND t.round_id=$2 AND u.telegram_id=$3 FOR UPDATE OF t",
+      "SELECT t.id,t.round_id,t.user_id,t.card_number,(SELECT -amount_cents FROM wallet_transactions WHERE reference='ticket-'||t.id) AS paid_cents FROM round_tickets t JOIN users u ON u.id=t.user_id WHERE t.id=$1 AND t.round_id=$2 AND u.telegram_id=$3 FOR UPDATE OF t",
       [ticketId, latest.rows[0].id, String(telegramId)]
     );
     const ticket = ticketResult.rows[0];
     if (!ticket) throw new Error("TICKET_NOT_FOUND");
+    const refundCents = Number(ticket.paid_cents || config.ticketPriceCents);
     const userResult = await client.query(
       "SELECT id,wallet_cents FROM users WHERE id=$1 FOR UPDATE",
       [ticket.user_id]
@@ -322,14 +324,14 @@ async function cancelTicket(telegramId, requestedTicketId) {
     await client.query("DELETE FROM round_tickets WHERE id=$1", [ticket.id]);
     await client.query(
       "UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",
-      [config.ticketPriceCents, ticket.user_id]
+      [refundCents, ticket.user_id]
     );
     await client.query(
       "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'ticket_refund',$2,$3,$4)",
-      [ticket.user_id, config.ticketPriceCents, "ticket-refund-"+ticket.id, "Refund for cancelled Cartela #"+ticket.card_number]
+      [ticket.user_id, refundCents, "ticket-refund-"+ticket.id, "Refund for cancelled Cartela #"+ticket.card_number]
     );
     await client.query("COMMIT");
-    return {balanceCents:Number(userResult.rows[0].wallet_cents)+config.ticketPriceCents};
+    return {balanceCents:Number(userResult.rows[0].wallet_cents)+refundCents};
   } catch(error) {
     await client.query("ROLLBACK");
     throw error;
@@ -390,7 +392,8 @@ async function getGameState(user) {
       [round.id]
     ),
     pool.query("SELECT card_number FROM round_tickets WHERE round_id=$1", [round.id]),
-    pool.query("SELECT COUNT(DISTINCT user_id)::int AS n FROM round_tickets WHERE round_id=$1", [round.id])
+    pool.query("SELECT COUNT(DISTINCT user_id)::int AS n FROM round_tickets WHERE round_id=$1", [round.id]),
+    pool.query("SELECT COALESCE(SUM(-w.amount_cents),0)::bigint AS total FROM round_tickets t JOIN wallet_transactions w ON w.reference='ticket-'||t.id WHERE t.round_id=$1",[round.id])
   ]);
 
   let countdown = null;
@@ -412,7 +415,7 @@ async function getGameState(user) {
   const soldCount = Number(sold.rows[0].n);
   // DERASH is the players' 80% share of all Cartela sales.
   // Keep the same calculation during the round and after it completes.
-  const derashCents = Math.floor(soldCount * config.ticketPriceCents * 0.80);
+  const derashCents = Math.floor(Number(sales.rows[0].total) * 0.80);
 
   return {
     round: {
