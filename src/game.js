@@ -378,7 +378,7 @@ async function getGameState(user) {
     };
   }
 
-  const [tickets, balls, sold, soldCards, players] = await Promise.all([
+  const [tickets, balls, sold, soldCards, players, sales] = await Promise.all([
     pool.query(
       "SELECT id,card_number,card FROM round_tickets WHERE round_id=$1 AND user_id=$2 ORDER BY id",
       [round.id, user.id]
