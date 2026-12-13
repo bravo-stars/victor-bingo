@@ -535,7 +535,7 @@ if (BOT_TOKEN) {
     if (value.startsWith("/")) return next();
     if (state.kind === "user_lookup" || state.kind === "adjust_user") {
       if (!/^\\d{5,20}$/.test(value)) return ctx.reply("Enter a valid Telegram ID (5–20 digits):");
-      const found = await pool.query("SELECT id,telegram_id,first_name,username,wallet_cents,created_at FROM users WHERE telegram_id=$1",[value]);
+      const found = await pool.query("SELECT id,telegram_id,first_name,username,phone_number,wallet_cents,created_at FROM users WHERE telegram_id=$1",[value]);
       if (!found.rows[0]) {
         adminSteps.delete(String(ctx.from.id));
         return ctx.reply("❌ Player not found. Check the Telegram ID and try again.",{reply_markup:adminMenu()});
