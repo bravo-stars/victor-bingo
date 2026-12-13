@@ -554,9 +554,8 @@ if (BOT_TOKEN) {
       const tx = await pool.query("SELECT type,amount_cents,note,created_at FROM wallet_transactions WHERE user_id=$1 ORDER BY id DESC LIMIT 10",[u.id]);
       const history = tx.rows.map(t=>(Number(t.amount_cents)>=0?"+":"")+(Number(t.amount_cents)/100).toFixed(2)+" ETB · "+t.type+(t.note?" · "+t.note:""));
       return ctx.reply("👤 USER PROFILE\\nName: "+(u.first_name || "Player")+
-        "\\nUsername: "+(u.username?"@"+u.username:"—")+
+        "\\n📱 Phone Number: "+(u.phone_number || "Not shared")+
         "\\nTelegram ID: "+u.telegram_id+
-        "\\n📱 Phone: "+(u.phone_number || "Not shared")+
         "\\nWallet: "+(Number(u.wallet_cents)/100).toFixed(2)+" ETB"+
         "\\nJoined: "+new Date(u.created_at).toLocaleString()+
         "\\n\\nRecent transactions:\\n"+(history.join("\\n") || "No transactions."),
@@ -600,9 +599,8 @@ if (BOT_TOKEN) {
     const u = result.rows[0];
     const tx = await pool.query("SELECT type,amount_cents,note FROM wallet_transactions WHERE user_id=$1 ORDER BY id DESC LIMIT 10",[u.id]);
     return ctx.reply("👤 PLAYER DETAILS\nName: "+u.first_name+
-      "\nUsername: "+(u.username ? "@"+u.username : "—")+
+      "\n📱 Phone Number: "+(u.phone_number || "Not shared")+
       "\nTelegram ID: "+u.telegram_id+
-      "\n📱 Phone: "+(u.phone_number || "Not shared")+
       "\nWallet: "+(Number(u.wallet_cents)/100).toFixed(2)+" ETB"+
       "\nJoined: "+new Date(u.created_at).toLocaleString()+
       "\n\nRecent transactions:\n"+(tx.rows.map(t=>(Number(t.amount_cents)>=0?"+":"")+(Number(t.amount_cents)/100).toFixed(2)+" ETB · "+t.type+(t.note?" · "+t.note:"")).join("\n") || "None"));
