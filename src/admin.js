@@ -1,6 +1,7 @@
 const express = require("express");
 const { pool } = require("./db");
 const { verifyTelegramInitData } = require("./auth");
+const { TICKET_PRICE_CENTS, COUNTDOWN_SECONDS, BALL_INTERVAL_MS, MAX_TICKETS_PER_USER } = require("./game");
 const router = express.Router();
 const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID || process.env.ADMIN_ID || "").trim();
 router.use((req,res,next) => {
@@ -30,6 +31,27 @@ router.get("/payments",async(req,res)=>{
     res.json({payments:result.rows});
   } catch(error){res.status(500).json({error:"Could not load payment requests."});}
 });
+
+router.get("/payments/:id/proof",async(req,res)=>{
+  try{
+    const id=Number(req.params.id);
+    if(!Number.isSafeInteger(id)||id<1)return res.status(400).json({error:"Invalid request ID."});
+    const found=await pool.query("SELECT proof_file_id FROM payment_requests WHERE id=$1",[id]);
+    const fileId=found.rows[0]?.proof_file_id;
+    if(!fileId)return res.status(404).json({error:"No payment screenshot is attached to this request."});
+    const token=process.env.BOT_TOKEN;
+    if(!token)return res.status(503).json({error:"Bot file service is not configured."});
+    const metaResponse=await fetch("https://api.telegram.org/bot"+token+"/getFile?file_id="+encodeURIComponent(fileId));
+    const meta=await metaResponse.json();
+    if(!metaResponse.ok||!meta.ok||!meta.result?.file_path)throw new Error("Telegram could not retrieve this screenshot.");
+    const imageResponse=await fetch("https://api.telegram.org/file/bot"+token+"/"+meta.result.file_path);
+    if(!imageResponse.ok)throw new Error("Could not download the payment screenshot.");
+    res.set("Content-Type",imageResponse.headers.get("content-type")||"image/jpeg");
+    res.set("Cache-Control","private, no-store");
+    res.send(Buffer.from(await imageResponse.arrayBuffer()));
+  }catch(error){console.error("Admin payment proof failed:",error);res.status(502).json({error:error.message||"Could not load screenshot."});}
+});
+
 router.post("/payments/:id/review",async(req,res)=>{
   const id=Number(req.params.id),action=req.body?.action;
   if(!Number.isSafeInteger(id)||id<1||!["approve","reject"].includes(action))return res.status(400).json({error:"Invalid payment review request."});
@@ -94,7 +116,7 @@ router.get("/settings",async(req,res)=>{
       pool.query("SELECT COUNT(*)::int AS total FROM users"),
       pool.query("SELECT id,status FROM game_rounds ORDER BY id DESC LIMIT 1")
     ]);
-    res.json({service:"Victor Bingo",adminTelegramId:ADMIN_ID?"Configured":"Missing",database:process.env.DATABASE_URL?"Configured":"Missing",bot:process.env.BOT_TOKEN?"Configured":"Missing",baseUrl:process.env.RENDER_EXTERNAL_URL||"https://victor-bingo.onrender.com",ticketPriceCents:1000,countdownSeconds:30,ballIntervalMs:Math.max(1000,Number(process.env.BALL_INTERVAL_MS||6000)),maxTicketsPerPlayer:2,totalUsers:users.rows[0].total,currentRound:round.rows[0]||null,editableInDashboard:false});
+    res.json({service:"Victor Bingo",adminTelegramId:ADMIN_ID?"Configured":"Missing",database:process.env.DATABASE_URL?"Configured":"Missing",bot:process.env.BOT_TOKEN?"Configured":"Missing",baseUrl:process.env.RENDER_EXTERNAL_URL||"https://victor-bingo.onrender.com",ticketPriceCents:TICKET_PRICE_CENTS,countdownSeconds:COUNTDOWN_SECONDS,ballIntervalMs:BALL_INTERVAL_MS,maxTicketsPerPlayer:MAX_TICKETS_PER_USER,totalUsers:users.rows[0].total,currentRound:round.rows[0]||null,editableInDashboard:false});
   }catch(error){res.status(500).json({error:"Could not load system settings."});}
 });
 
