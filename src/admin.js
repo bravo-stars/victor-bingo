@@ -27,7 +27,7 @@ router.get("/overview", async (req,res) => {
 });
 router.get("/payments",async(req,res)=>{
   try { const status=["pending","approved","rejected"].includes(req.query.status)?req.query.status:"pending";
-    const result=await pool.query("SELECT p.id,p.kind,p.method,p.amount_cents,p.sender_reference,p.payout_account,p.proof_file_id,p.status,p.created_at,u.telegram_id,u.first_name,u.username FROM payment_requests p JOIN users u ON u.id=p.user_id WHERE p.status=$1 ORDER BY p.id DESC LIMIT 100",[status]);
+    const result=await pool.query("SELECT p.id,p.kind,p.method,p.amount_cents,p.sender_reference,p.payout_account,p.proof_file_id,p.status,p.created_at,u.telegram_id,u.first_name,u.username,u.phone_number FROM payment_requests p JOIN users u ON u.id=p.user_id WHERE p.status=$1 ORDER BY p.id DESC LIMIT 100",[status]);
     res.json({payments:result.rows});
   } catch(error){res.status(500).json({error:"Could not load payment requests."});}
 });
