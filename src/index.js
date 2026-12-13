@@ -1,6 +1,6 @@
 const express = require("express");
 const { Server } = require("socket.io");
-const { Bot, InlineKeyboard, ReplyKeyboard, ReplyKeyboardRemove, InputFile } = require("grammy");
+const { Bot, InlineKeyboard, Keyboard, InputFile } = require("grammy");
 const { pool, testDbConnection, migrateDatabase } = require("./db");
 const { requireTelegramUser, verifyTelegramInitData } = require("./auth");
 const { gameTick, buyTickets, cancelTicket, previewCard, getGameState, claimBingo } = require("./game");
@@ -398,7 +398,7 @@ if (BOT_TOKEN) {
     );
     const player = await pool.query("SELECT phone_number FROM users WHERE telegram_id=$1",[String(ctx.from.id)]);
     if (!player.rows[0]?.phone_number) {
-      const keyboard = new ReplyKeyboard().requestContact("📱 Share My Phone Number").resized().oneTime();
+      const keyboard = new Keyboard().requestContact("📱 Share My Phone Number").resized().oneTime();
       return ctx.reply(
         "📱 Hey there!\\n\\nBefore you can play Victor Bingo, please share your own phone number. Tap the button below to get started.\\n\\n📱 እንኳን ወደ Victor Bingo በደህና መጡ! ለመጫወት የራስዎን ስልክ ቁጥር ያጋሩ።",
         {reply_markup:keyboard}
@@ -409,7 +409,7 @@ if (BOT_TOKEN) {
   bot.on("message:contact", async ctx => {
     const contact = ctx.message.contact;
     if (!contact || String(contact.user_id || "") !== String(ctx.from.id)) {
-      const keyboard = new ReplyKeyboard().requestContact("📱 Share My Phone Number").resized().oneTime();
+      const keyboard = new Keyboard().requestContact("📱 Share My Phone Number").resized().oneTime();
       return ctx.reply("Please tap the button to share your own phone number. Forwarded contacts are not accepted.",{reply_markup:keyboard});
     }
     const phone = String(contact.phone_number || "").replace(/[\\s().-]/g,"").slice(0,32);
@@ -418,7 +418,7 @@ if (BOT_TOKEN) {
       "INSERT INTO users(telegram_id,first_name,username,phone_number) VALUES($1,$2,$3,$4) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username,phone_number=EXCLUDED.phone_number",
       [String(ctx.from.id),ctx.from.first_name || "Player",ctx.from.username || null,phone]
     );
-    await ctx.reply("✅ Phone number verified and saved. Welcome to Victor Bingo!",{reply_markup:new ReplyKeyboardRemove()});
+    await ctx.reply("✅ Phone number verified and saved. Welcome to Victor Bingo!",{reply_markup:Keyboard.remove()});
     return sendMainMenu(ctx);
   });
   bot.callbackQuery("instruction", async ctx => {
@@ -703,9 +703,10 @@ io.use(async (socket, next) => {
     const tg = verifyTelegramInitData(socket.handshake.auth?.initData || "");
     if (!tg?.id) return next(new Error("Telegram authentication required"));
     const result = await pool.query(
-      "INSERT INTO users(telegram_id,first_name,username) VALUES($1,$2,$3) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username RETURNING id,telegram_id,first_name,username",
+      "INSERT INTO users(telegram_id,first_name,username) VALUES($1,$2,$3) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username RETURNING id,telegram_id,first_name,username,phone_number",
       [String(tg.id), String(tg.first_name || "Player").slice(0,100), tg.username ? String(tg.username).slice(0,100) : null]
     );
+    if (!result.rows[0].phone_number) return next(new Error("Please share your phone number with the Victor Bingo bot using /start before playing."));
     socket.data.victorUser = result.rows[0];
     next();
   } catch (error) {
