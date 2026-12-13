@@ -66,3 +66,18 @@ CREATE INDEX IF NOT EXISTS payment_requests_status_idx ON payment_requests(statu
 ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS payout_account TEXT;
 
 ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS proof_file_id TEXT;
+
+
+-- Admin controls: pause/resume state and persistent runtime game settings.
+ALTER TABLE game_rounds ADD COLUMN IF NOT EXISTS paused_from_status TEXT;
+ALTER TABLE game_rounds ADD COLUMN IF NOT EXISTS paused_remaining_ms BIGINT;
+ALTER TABLE game_rounds DROP CONSTRAINT IF EXISTS game_rounds_status_check;
+ALTER TABLE game_rounds ADD CONSTRAINT game_rounds_status_check CHECK (status IN ('waiting','drawing','paused','completed'));
+CREATE TABLE IF NOT EXISTS app_settings (
+  key TEXT PRIMARY KEY,
+  value TEXT NOT NULL,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO app_settings(key,value) VALUES
+  ('ticket_price_cents','1000'),('countdown_seconds','30'),('ball_interval_ms','6000'),('max_tickets_per_user','2')
+ON CONFLICT(key) DO NOTHING;
