@@ -418,7 +418,7 @@ if (BOT_TOKEN) {
       "INSERT INTO users(telegram_id,first_name,username,phone_number) VALUES($1,$2,$3,$4) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username,phone_number=EXCLUDED.phone_number",
       [String(ctx.from.id),ctx.from.first_name || "Player",ctx.from.username || null,phone]
     );
-    await ctx.reply("✅ Phone number verified and saved. Welcome to Victor Bingo!",{reply_markup:Keyboard.remove()});
+    await ctx.reply("✅ Phone number verified and saved. Welcome to Victor Bingo!",{reply_markup:{remove_keyboard:true}});
     return sendMainMenu(ctx);
   });
   bot.callbackQuery("instruction", async ctx => {
