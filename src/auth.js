@@ -24,9 +24,10 @@ async function requireTelegramUser(req,res,next) {
     const tg = verifyTelegramInitData(req.get("X-Telegram-Init-Data")||"");
     if (!tg?.id) return res.status(401).json({error:"Open the Mini App from the Victor Bingo Telegram bot."});
     const result = await pool.query(
-      "INSERT INTO users(telegram_id,first_name,username) VALUES($1,$2,$3) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username RETURNING id,telegram_id,first_name,username",
+      "INSERT INTO users(telegram_id,first_name,username) VALUES($1,$2,$3) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username RETURNING id,telegram_id,first_name,username,phone_number",
       [String(tg.id),String(tg.first_name||"Player").slice(0,100),tg.username?String(tg.username).slice(0,100):null]
     );
+    if (!result.rows[0].phone_number) return res.status(403).json({error:"Please share your phone number with the Victor Bingo bot using /start before playing."});
     req.victorUser = result.rows[0];
     next();
   } catch(error) {
