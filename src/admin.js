@@ -19,7 +19,7 @@ router.get("/overview", async (req,res) => {
       pool.query("SELECT COALESCE(SUM(house_cents),0)::bigint AS total FROM game_rounds"),
       pool.query("SELECT COALESCE(SUM(jsonb_array_length(winners)),0)::int AS total FROM game_rounds"),
       pool.query("SELECT id,status,prize_pool_cents,house_cents,(SELECT COUNT(*) FROM round_tickets t WHERE t.round_id=r.id)::int AS sold FROM game_rounds r ORDER BY id DESC LIMIT 1"),
-      pool.query("SELECT to_char(day,'Dy') AS day, COALESCE(SUM(amount_cents),0)::bigint AS total FROM generate_series(date_trunc('day',NOW()) - INTERVAL '6 days',date_trunc('day',NOW()),INTERVAL '1 day') day LEFT JOIN wallet_transactions w ON date_trunc('day',w.created_at)=day AND w.type='ticket_purchase' GROUP BY day ORDER BY day")
+      pool.query("SELECT to_char(day,'Dy') AS day, COALESCE(SUM(amount_cents),0)::bigint AS total FROM generate_series(date_trunc('day',NOW()) - INTERVAL '6 days',date_trunc('day',NOW()),INTERVAL '1 day') AS days(day) LEFT JOIN wallet_transactions w ON date_trunc('day',w.created_at)=days.day AND w.type='ticket_purchase' GROUP BY days.day ORDER BY days.day")
     ]);
     res.json({totalUsers:users.rows[0].total,activePlayers:active.rows[0].total,walletTotalCents:Number(wallets.rows[0].total),pendingRequests:pending.rows[0].total,ticketSalesCents:Number(sales.rows[0].total),houseRevenueCents:Number(house.rows[0].total),totalWinners:winners.rows[0].total,currentRound:round.rows[0]||null,weeklySales:chart.rows.map(x=>({day:x.day,amountCents:Number(x.total)}))});
   } catch(error) { console.error("Admin overview failed:",error); res.status(500).json({error:"Could not load dashboard overview."}); }
