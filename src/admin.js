@@ -75,7 +75,7 @@ router.post("/payments/:id/review",async(req,res)=>{
 });
 router.get("/players",async(req,res)=>{
   try{const q=String(req.query.q||"").trim().slice(0,80);
-    const result=await pool.query("SELECT u.id,u.telegram_id,u.first_name,u.username,u.wallet_cents,u.created_at,COUNT(t.id)::int AS tickets FROM users u LEFT JOIN round_tickets t ON t.user_id=u.id WHERE ($1='' OR u.telegram_id ILIKE $1 OR COALESCE(u.username,'') ILIKE $1 OR u.first_name ILIKE $1) GROUP BY u.id ORDER BY u.id DESC LIMIT 100",[q?"%"+q+"%":""]);
+    const result=await pool.query("SELECT u.id,u.telegram_id,u.first_name,u.username,u.phone_number,u.wallet_cents,u.created_at,COUNT(t.id)::int AS tickets FROM users u LEFT JOIN round_tickets t ON t.user_id=u.id WHERE ($1='' OR u.telegram_id ILIKE $1 OR COALESCE(u.username,'') ILIKE $1 OR u.first_name ILIKE $1) GROUP BY u.id ORDER BY u.id DESC LIMIT 100",[q?"%"+q+"%":""]);
     res.json({players:result.rows});
   }catch(error){res.status(500).json({error:"Could not load players."});}
 });
