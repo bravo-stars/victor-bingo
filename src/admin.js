@@ -79,6 +79,26 @@ router.get("/players",async(req,res)=>{
     res.json({players:result.rows});
   }catch(error){res.status(500).json({error:"Could not load players."});}
 });
+router.post("/players/:id/adjust",async(req,res)=>{
+  const userId=Number(req.params.id);
+  const amount=Number(req.body?.amountEtb);
+  const cents=Math.round(amount*100);
+  if(!Number.isSafeInteger(userId)||userId<1||!Number.isSafeInteger(cents)||cents===0||Math.abs(cents)>100000000)return res.status(400).json({error:"Enter a valid adjustment amount between -1,000,000 and +1,000,000 ETB."});
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const found=await client.query("SELECT id,wallet_cents,first_name,telegram_id FROM users WHERE id=$1 FOR UPDATE",[userId]);
+    const player=found.rows[0];
+    if(!player)throw new Error("Player not found.");
+    if(Number(player.wallet_cents)+cents<0)throw new Error("Adjustment rejected: Wallet cannot become negative.");
+    await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",[cents,userId]);
+    await client.query("INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'admin_adjustment',$2,$3,$4)",[userId,cents,"dashboard-adjust-"+Date.now()+"-"+req.adminTelegramId,"Dashboard adjustment by admin "+req.adminTelegramId]);
+    await client.query("COMMIT");
+    res.json({ok:true,player:player.first_name,telegramId:player.telegram_id,balanceCents:Number(player.wallet_cents)+cents});
+  }catch(error){await client.query("ROLLBACK");res.status(400).json({error:error.message||"Could not adjust player Wallet."});}
+  finally{client.release();}
+});
+
 router.get("/transactions",async(req,res)=>{
   try{const result=await pool.query("SELECT w.id,w.type,w.amount_cents,w.reference,w.note,w.created_at,u.telegram_id,u.first_name FROM wallet_transactions w JOIN users u ON u.id=w.user_id ORDER BY w.id DESC LIMIT 100");res.json({transactions:result.rows});}
   catch(error){res.status(500).json({error:"Could not load transactions."});}
