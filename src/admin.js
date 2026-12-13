@@ -1,7 +1,7 @@
 const express = require("express");
 const { pool } = require("./db");
 const { verifyTelegramInitData } = require("./auth");
-const { TICKET_PRICE_CENTS, COUNTDOWN_SECONDS, BALL_INTERVAL_MS, MAX_TICKETS_PER_USER } = require("./game");
+const { TICKET_PRICE_CENTS, COUNTDOWN_SECONDS, BALL_INTERVAL_MS, MAX_TICKETS_PER_USER, getGameConfig } = require("./game");
 const router = express.Router();
 const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID || process.env.ADMIN_ID || "").trim();
 router.use((req,res,next) => {
@@ -89,6 +89,44 @@ router.get("/winners",async(req,res)=>{
   }catch(error){res.status(500).json({error:"Could not load winners."});}
 });
 
+router.post("/game/pause",async(req,res)=>{
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const found=await client.query("SELECT * FROM game_rounds ORDER BY id DESC LIMIT 1 FOR UPDATE");
+    const round=found.rows[0];
+    if(!round||!["waiting","drawing"].includes(round.status)) throw new Error("There is no active round to pause.");
+    const config=await getGameConfig();
+    const now=Date.now();
+    const base=round.status==="waiting" ? new Date(round.countdown_ends_at).getTime() : new Date(round.last_ball_at||round.started_at).getTime()+config.ballIntervalMs;
+    const remaining=Math.max(0,base-now);
+    await client.query("UPDATE game_rounds SET paused_from_status=status,paused_remaining_ms=$2,status='paused' WHERE id=$1",[round.id,remaining]);
+    await client.query("COMMIT");
+    res.json({ok:true,status:"paused",roundId:Number(round.id),remainingMs:remaining});
+  }catch(error){await client.query("ROLLBACK");res.status(400).json({error:error.message||"Could not pause game."});}
+  finally{client.release();}
+});
+router.post("/game/resume",async(req,res)=>{
+  const client=await pool.connect();
+  try{
+    await client.query("BEGIN");
+    const found=await client.query("SELECT * FROM game_rounds ORDER BY id DESC LIMIT 1 FOR UPDATE");
+    const round=found.rows[0];
+    if(!round||round.status!=="paused"||!["waiting","drawing"].includes(round.paused_from_status)) throw new Error("There is no paused round to resume.");
+    const config=await getGameConfig();
+    const remaining=Math.max(0,Number(round.paused_remaining_ms||0));
+    if(round.paused_from_status==="waiting"){
+      await client.query("UPDATE game_rounds SET status='waiting',countdown_ends_at=NOW()+($2 * INTERVAL '1 millisecond'),paused_from_status=NULL,paused_remaining_ms=NULL WHERE id=$1",[round.id,remaining]);
+    }else{
+      const elapsed=Math.max(0,config.ballIntervalMs-remaining);
+      await client.query("UPDATE game_rounds SET status='drawing',last_ball_at=NOW()-($2 * INTERVAL '1 millisecond'),paused_from_status=NULL,paused_remaining_ms=NULL WHERE id=$1",[round.id,elapsed]);
+    }
+    await client.query("COMMIT");
+    res.json({ok:true,status:round.paused_from_status,roundId:Number(round.id)});
+  }catch(error){await client.query("ROLLBACK");res.status(400).json({error:error.message||"Could not resume game."});}
+  finally{client.release();}
+});
+
 router.get("/game",async(req,res)=>{
   try{
     const [current,balls,rounds]=await Promise.all([
@@ -112,12 +150,23 @@ router.get("/reports",async(req,res)=>{
 });
 router.get("/settings",async(req,res)=>{
   try{
-    const [users,round]=await Promise.all([
-      pool.query("SELECT COUNT(*)::int AS total FROM users"),
-      pool.query("SELECT id,status FROM game_rounds ORDER BY id DESC LIMIT 1")
-    ]);
-    res.json({service:"Victor Bingo",adminTelegramId:ADMIN_ID?"Configured":"Missing",database:process.env.DATABASE_URL?"Configured":"Missing",bot:process.env.BOT_TOKEN?"Configured":"Missing",baseUrl:process.env.RENDER_EXTERNAL_URL||"https://victor-bingo.onrender.com",ticketPriceCents:TICKET_PRICE_CENTS,countdownSeconds:COUNTDOWN_SECONDS,ballIntervalMs:BALL_INTERVAL_MS,maxTicketsPerPlayer:MAX_TICKETS_PER_USER,totalUsers:users.rows[0].total,currentRound:round.rows[0]||null,editableInDashboard:false});
+    const [users,round,config]=await Promise.all([pool.query("SELECT COUNT(*)::int AS total FROM users"),pool.query("SELECT id,status FROM game_rounds ORDER BY id DESC LIMIT 1"),getGameConfig()]);
+    res.json({service:"Victor Bingo",adminTelegramId:ADMIN_ID?"Configured":"Missing",database:process.env.DATABASE_URL?"Configured":"Missing",bot:process.env.BOT_TOKEN?"Configured":"Missing",baseUrl:process.env.RENDER_EXTERNAL_URL||"https://victor-bingo.onrender.com",...config,totalUsers:users.rows[0].total,currentRound:round.rows[0]||null});
   }catch(error){res.status(500).json({error:"Could not load system settings."});}
+});
+router.put("/settings",async(req,res)=>{
+  try{
+    const input=req.body||{};
+    const values={ticket_price_cents:Math.round(Number(input.ticketPriceEtb)*100),countdown_seconds:Number(input.countdownSeconds),ball_interval_ms:Number(input.ballIntervalSeconds)*1000,max_tickets_per_user:Number(input.maxTicketsPerPlayer)};
+    if(!Number.isSafeInteger(values.ticket_price_cents)||values.ticket_price_cents<100||values.ticket_price_cents>1000000)throw new Error("Cartela price must be between 1 and 10,000 ETB.");
+    if(!Number.isInteger(values.countdown_seconds)||values.countdown_seconds<5||values.countdown_seconds>300)throw new Error("Selection timer must be between 5 and 300 seconds.");
+    if(!Number.isInteger(values.ball_interval_ms)||values.ball_interval_ms<1000||values.ball_interval_ms>60000)throw new Error("Ball interval must be between 1 and 60 seconds.");
+    if(![1,2].includes(values.max_tickets_per_user))throw new Error("Maximum Cartelas per player must be 1 or 2.");
+    const client=await pool.connect();
+    try{await client.query("BEGIN");for(const [key,value] of Object.entries(values))await client.query("INSERT INTO app_settings(key,value,updated_at) VALUES($1,$2,NOW()) ON CONFLICT(key) DO UPDATE SET value=EXCLUDED.value,updated_at=NOW()",[key,String(value)]);await client.query("COMMIT");}
+    catch(error){await client.query("ROLLBACK");throw error;}finally{client.release();}
+    res.json({ok:true,settings:await getGameConfig()});
+  }catch(error){res.status(400).json({error:error.message||"Could not save settings."});}
 });
 
 module.exports=router;
