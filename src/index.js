@@ -279,7 +279,7 @@ if (BOT_TOKEN) {
   bot.callbackQuery(/^method:telebirr$/, async ctx => {
     const state = walletSteps.get(String(ctx.from.id));
     if (!state || state.step !== "method") return ctx.answerCallbackQuery({text:"Start a new Wallet request first."});
-    state.method = ctx.match[1];
+    state.method = "telebirr";
     state.step = state.kind === "withdrawal" ? "account" : "amount";
     await ctx.answerCallbackQuery();
     if (state.kind === "withdrawal") {
