@@ -673,7 +673,8 @@ if(tg){tg.ready();tg.expand();}
 const $=id=>document.getElementById(id);
 const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
 let selectedCards=[],previewCards={},lastRoundId=null,currentState=null,socket=null,selectionSignature=null,balanceVisible=false,currentBalanceText="0.00 ETB",purchaseInProgress=false;
-let autoMarkingEnabled=localStorage.getItem("victorAutoMarkingEnabled")==="true"; // OFF by default; player may turn it ON during a round.
+let autoMarkingEnabled=false; // Always start OFF whenever the game page opens.
+localStorage.setItem("victorAutoMarkingEnabled","false");
 let soundEnabled=localStorage.getItem("victorSoundEnabled")!=="false";
 let lastSpokenBallKey="";
 let manualMarks=new Map();
