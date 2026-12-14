@@ -79,8 +79,19 @@ router.post("/payments/:id/review",async(req,res)=>{
         const notice=await fetch("https://api.telegram.org/bot"+process.env.BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:String(p.telegram_id),text:playerMessage})});
         if(!notice.ok) console.error("Player payment notification failed:",await notice.text());
         const paymentLabel = String(p.kind||"payment").toUpperCase();
-        const adminStatus = (action==="approve" ? "✅ " + paymentLabel + " APPROVED ON DASHBOARD" : "❌ " + paymentLabel + " REJECTED ON DASHBOARD") + "\\nRequest: #" + p.id + "\\nPlayer Telegram ID: " + p.telegram_id + "\\nAmount: " + amount + " ETB\\nMethod: " + p.method;
-        const adminNotice=await fetch("https://api.telegram.org/bot"+process.env.BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:ADMIN_ID,text:adminStatus})});
+        const adminStatus = (action==="approve" ? "✅ " + paymentLabel + " APPROVED ON DASHBOARD" : "❌ " + paymentLabel + " REJECTED ON DASHBOARD") +
+          "\nRequest: #" + p.id +
+          "\nPlayer: " + (p.first_name||"Player") +
+          "\nPlayer Telegram ID: " + p.telegram_id +
+          "\nAmount: " + amount + " ETB" +
+          "\nMethod: " + p.method +
+          (p.payout_account ? "\nReceiving account: " + p.payout_account : "") +
+          "\nStatus is now synchronized with Victor Bingo.";
+        const adminNotice=await fetch("https://api.telegram.org/bot"+process.env.BOT_TOKEN+"/sendMessage",{
+          method:"POST",
+          headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({chat_id:ADMIN_ID,text:adminStatus})
+        });
         if(!adminNotice.ok) console.error("Admin dashboard review notification failed:",await adminNotice.text());
       }
     } catch(notifyError) { console.error("Payment review Telegram notification failed:",notifyError.message); }
