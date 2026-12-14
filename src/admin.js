@@ -70,6 +70,22 @@ router.post("/payments/:id/review",async(req,res)=>{
     }
     await client.query("UPDATE payment_requests SET status=$2,admin_telegram_id=$3,reviewed_at=NOW() WHERE id=$1",[id,action==="approve"?"approved":"rejected",req.adminTelegramId]);
     await client.query("COMMIT");
+    if(p.admin_telegram_chat_id && p.admin_telegram_message_id && process.env.BOT_TOKEN){
+      const finalLabel=action==="approve"?"✅ APPROVED ON DASHBOARD":"❌ REJECTED ON DASHBOARD";
+      const originalText="💸 WITHDRAWAL REQUEST #"+p.id+
+        "\\nPlayer Telegram ID: "+p.telegram_id+
+        "\\nAmount: "+(Number(p.amount_cents)/100).toFixed(2)+" ETB"+
+        "\\nMethod: "+p.method+
+        (p.payout_account?"\\nReceiving account: "+p.payout_account:"")+
+        "\\n\\n"+finalLabel;
+      try{
+        const edited=await fetch("https://api.telegram.org/bot"+process.env.BOT_TOKEN+"/editMessageText",{
+          method:"POST",headers:{"Content-Type":"application/json"},
+          body:JSON.stringify({chat_id:p.admin_telegram_chat_id,message_id:Number(p.admin_telegram_message_id),text:originalText,reply_markup:{inline_keyboard:[]}})
+        });
+        if(!edited.ok) console.error("Could not sync Telegram withdrawal message:",await edited.text());
+      }catch(syncError){console.error("Telegram withdrawal sync failed:",syncError.message);}
+    }
     const amount=(Number(p.amount_cents)/100).toFixed(2);
     const playerMessage=action==="approve"
       ? (p.kind==="deposit" ? "✅ DEPOSIT APPROVED!\\nYour Victor Bingo Wallet has been credited with "+amount+" ETB.\\nRequest: #"+p.id : "✅ WITHDRAWAL APPROVED.\\nYour withdrawal request #"+p.id+" for "+amount+" ETB has been approved. The admin will send the payout.")
