@@ -168,7 +168,10 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
         "\nReceiving account: "+String(payoutAccount).trim();
       const kb=new InlineKeyboard().text("✅ Approve","payment:approve:"+requestId).text("❌ Reject","payment:reject:"+requestId);
       if(bot && ADMIN_ID){
-        try{await bot.api.sendMessage(ADMIN_ID,adminText,{reply_markup:kb});}
+        try{
+          const sent=await bot.api.sendMessage(ADMIN_ID,adminText,{reply_markup:kb});
+          await pool.query("UPDATE payment_requests SET admin_telegram_chat_id=$1,admin_telegram_message_id=$2 WHERE id=$3",[String(ADMIN_ID),sent.message_id,requestId]);
+        }
         catch(notifyError){console.error("Could not notify admin about Mini App withdrawal:",notifyError.message);}
       }else{
         console.error("Withdrawal request #"+requestId+" saved, but Telegram admin notification is not configured.");
