@@ -84,3 +84,6 @@ INSERT INTO app_settings(key,value) VALUES
 ON CONFLICT(key) DO NOTHING;
 
 ALTER TABLE users ADD COLUMN IF NOT EXISTS phone_number TEXT;
+
+ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS admin_telegram_chat_id TEXT;
+ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS admin_telegram_message_id BIGINT;
