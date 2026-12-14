@@ -78,8 +78,11 @@ router.post("/payments/:id/review",async(req,res)=>{
       if(process.env.BOT_TOKEN) {
         const notice=await fetch("https://api.telegram.org/bot"+process.env.BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:String(p.telegram_id),text:playerMessage})});
         if(!notice.ok) console.error("Player payment notification failed:",await notice.text());
+        const adminStatus = (action==="approve" ? "✅ DEPOSIT APPROVED ON DASHBOARD" : "❌ DEPOSIT REJECTED ON DASHBOARD") + "\\nRequest: #" + p.id + "\\nPlayer Telegram ID: " + p.telegram_id + "\\nAmount: " + amount + " ETB\\nMethod: " + p.method;
+        const adminNotice=await fetch("https://api.telegram.org/bot"+process.env.BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:ADMIN_ID,text:adminStatus})});
+        if(!adminNotice.ok) console.error("Admin dashboard review notification failed:",await adminNotice.text());
       }
-    } catch(notifyError) { console.error("Player payment notification failed:",notifyError.message); }
+    } catch(notifyError) { console.error("Payment review Telegram notification failed:",notifyError.message); }
     res.json({ok:true,id,status:action==="approve"?"approved":"rejected"});
   }catch(error){await client.query("ROLLBACK");res.status(400).json({error:error.message||"Could not review payment."});}
   finally{client.release();}
