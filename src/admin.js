@@ -73,11 +73,11 @@ router.post("/payments/:id/review",async(req,res)=>{
     if(p.admin_telegram_chat_id && p.admin_telegram_message_id && process.env.BOT_TOKEN){
       const finalLabel=action==="approve"?"✅ APPROVED ON DASHBOARD":"❌ REJECTED ON DASHBOARD";
       const originalText="💸 WITHDRAWAL REQUEST #"+p.id+
-        "\\nPlayer Telegram ID: "+p.telegram_id+
-        "\\nAmount: "+(Number(p.amount_cents)/100).toFixed(2)+" ETB"+
-        "\\nMethod: "+p.method+
-        (p.payout_account?"\\nReceiving account: "+p.payout_account:"")+
-        "\\n\\n"+finalLabel;
+        "\nPlayer Telegram ID: "+p.telegram_id+
+        "\nAmount: "+(Number(p.amount_cents)/100).toFixed(2)+" ETB"+
+        "\nMethod: "+p.method+
+        (p.payout_account?"\nReceiving account: "+p.payout_account:"")+
+        "\n\n"+finalLabel;
       try{
         const edited=await fetch("https://api.telegram.org/bot"+process.env.BOT_TOKEN+"/editMessageText",{
           method:"POST",headers:{"Content-Type":"application/json"},
