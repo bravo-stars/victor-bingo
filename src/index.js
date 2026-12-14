@@ -158,6 +158,22 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
         throw new Error("Your request was saved, but admin notification failed. Please contact support with request #"+requestId+".");
       }
     }
+    if(kind==="withdrawal"){
+      const requestId=result.rows[0].id;
+      const adminText="💸 NEW WITHDRAWAL REQUEST #"+requestId+
+        "\nPlayer: "+(req.victorUser.first_name||"Player")+
+        "\nPlayer Telegram ID: "+req.victorUser.telegram_id+
+        "\nMethod: Telebirr"+
+        "\nAmount: "+(cents/100).toFixed(2)+" ETB"+
+        "\nReceiving account: "+String(payoutAccount).trim();
+      const kb=new InlineKeyboard().text("✅ Approve","payment:approve:"+requestId).text("❌ Reject","payment:reject:"+requestId);
+      if(bot && ADMIN_ID){
+        try{await bot.api.sendMessage(ADMIN_ID,adminText,{reply_markup:kb});}
+        catch(notifyError){console.error("Could not notify admin about Mini App withdrawal:",notifyError.message);}
+      }else{
+        console.error("Withdrawal request #"+requestId+" saved, but Telegram admin notification is not configured.");
+      }
+    }
     res.json({ok:true,requestId:result.rows[0].id,status:"pending"});
   } catch(error) {
     await client.query("ROLLBACK");
