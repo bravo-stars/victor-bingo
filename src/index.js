@@ -169,7 +169,7 @@ async function reviewPayment(requestId, action, adminId) {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
-    const found = await client.query("SELECT * FROM payment_requests WHERE id=$1 FOR UPDATE",[requestId]);
+    const found = await client.query("SELECT p.*,u.telegram_id,u.first_name FROM payment_requests p JOIN users u ON u.id=p.user_id WHERE p.id=$1 FOR UPDATE",[requestId]);
     const request = found.rows[0];
     if (!request || request.status !== "pending") throw new Error("Request not found or already reviewed.");
     if (action === "approve" && request.kind === "deposit") {
@@ -191,6 +191,19 @@ async function reviewPayment(requestId, action, adminId) {
       [request.id,action==="approve"?"approved":"rejected",String(adminId)]
     );
     await client.query("COMMIT");
+    if (bot && request.telegram_id) {
+      const amount = (Number(request.amount_cents)/100).toFixed(2);
+      const kindLabel = request.kind === "deposit" ? "DEPOSIT" : "WITHDRAWAL";
+      const playerMessage = action === "approve"
+        ? (request.kind === "deposit"
+          ? "✅ DEPOSIT APPROVED!\\nYour Victor Bingo Wallet has been credited with " + amount + " ETB.\\nRequest: #" + request.id
+          : "✅ WITHDRAWAL APPROVED.\\nYour withdrawal request #" + request.id + " for " + amount + " ETB has been approved. The admin will send the payout.")
+        : (request.kind === "deposit"
+          ? "❌ DEPOSIT REJECTED.\\nYour deposit request #" + request.id + " for " + amount + " ETB was not approved. Please contact Victor Bingo admin."
+          : "❌ WITHDRAWAL REJECTED.\\n" + amount + " ETB has been returned to your Victor Bingo Wallet.\\nRequest: #" + request.id);
+      try { await bot.api.sendMessage(String(request.telegram_id), playerMessage); }
+      catch (notifyError) { console.error("Could not notify player about reviewed payment:", notifyError.message); }
+    }
     return request;
   } catch(error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
