@@ -58,7 +58,7 @@ router.post("/payments/:id/review",async(req,res)=>{
   const client=await pool.connect();
   try{
     await client.query("BEGIN");
-    const found=await client.query("SELECT * FROM payment_requests WHERE id=$1 FOR UPDATE",[id]),p=found.rows[0];
+    const found=await client.query("SELECT p.*,u.telegram_id,u.first_name FROM payment_requests p JOIN users u ON u.id=p.user_id WHERE p.id=$1 FOR UPDATE",[id]),p=found.rows[0];
     if(!p||p.status!=="pending")throw new Error("This request was already reviewed or does not exist.");
     if(action==="approve"&&p.kind==="deposit"){
       await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",[p.amount_cents,p.user_id]);
@@ -69,7 +69,18 @@ router.post("/payments/:id/review",async(req,res)=>{
       await client.query("INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'withdrawal_refund',$2,$3,$4)",[p.user_id,p.amount_cents,"withdrawal-refund-"+p.id,"Rejected withdrawal returned to Wallet"]);
     }
     await client.query("UPDATE payment_requests SET status=$2,admin_telegram_id=$3,reviewed_at=NOW() WHERE id=$1",[id,action==="approve"?"approved":"rejected",req.adminTelegramId]);
-    await client.query("COMMIT");res.json({ok:true,id,status:action==="approve"?"approved":"rejected"});
+    await client.query("COMMIT");
+    const amount=(Number(p.amount_cents)/100).toFixed(2);
+    const playerMessage=action==="approve"
+      ? (p.kind==="deposit" ? "✅ DEPOSIT APPROVED!\\nYour Victor Bingo Wallet has been credited with "+amount+" ETB.\\nRequest: #"+p.id : "✅ WITHDRAWAL APPROVED.\\nYour withdrawal request #"+p.id+" for "+amount+" ETB has been approved. The admin will send the payout.")
+      : (p.kind==="deposit" ? "❌ DEPOSIT REJECTED.\\nYour deposit request #"+p.id+" for "+amount+" ETB was not approved. Please contact Victor Bingo admin." : "❌ WITHDRAWAL REJECTED.\\n"+amount+" ETB has been returned to your Victor Bingo Wallet.\\nRequest: #"+p.id);
+    try {
+      if(process.env.BOT_TOKEN) {
+        const notice=await fetch("https://api.telegram.org/bot"+process.env.BOT_TOKEN+"/sendMessage",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({chat_id:String(p.telegram_id),text:playerMessage})});
+        if(!notice.ok) console.error("Player payment notification failed:",await notice.text());
+      }
+    } catch(notifyError) { console.error("Player payment notification failed:",notifyError.message); }
+    res.json({ok:true,id,status:action==="approve"?"approved":"rejected"});
   }catch(error){await client.query("ROLLBACK");res.status(400).json({error:error.message||"Could not review payment."});}
   finally{client.release();}
 });
