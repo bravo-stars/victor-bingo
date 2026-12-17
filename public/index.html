@@ -633,7 +633,7 @@ input,select,textarea{font-size:13px}.modal{padding:12px}.modal-content{max-widt
   <section class="wallet-step"><h3>① Send money by Telebirr to</h3><div class="account-number"><strong>0905061445</strong><button type="button" id="copyTelebirr">COPY</button></div></section>
   <section class="wallet-step"><h3>② Confirm your payment</h3>
    <label>Amount sent (ETB)</label><input id="depositAmount" type="number" min="20" placeholder="Minimum 20" />
-   <label>Telebirr SMS or transaction ID</label><textarea id="depositReference" placeholder="Paste the whole Telebirr SMS, or just the transaction ID"></textarea>
+   <label>Telebirr Transaction ID</label><textarea id="depositReference" placeholder="Enter your Telebirr Transaction ID"></textarea>
     <div class="payment-proof"><span>— or attach a screenshot —</span><label class="proof-picker proof-upload" for="depositScreenshot">📎 Choose payment screenshot<input id="depositScreenshot" class="proof-file-input" type="file" accept="image/*,.jpg,.jpeg,.png,.webp" aria-label="Choose payment screenshot"></label><small id="depositScreenshotName">No screenshot selected</small></div>
    <p class="muted">Your Wallet will be credited after admin verification.</p>
    <button class="wallet-submit deposit-submit" type="button" id="sendDeposit">SEND DEPOSIT REQUEST</button>
@@ -1109,7 +1109,7 @@ $("depositScreenshot").addEventListener("change",()=>{$("depositScreenshotName")
  const amount=Number($("depositAmount").value),reference=$("depositReference").value.trim(),proof=$("depositScreenshot").files[0];
  $("depositFeedback").textContent="";
  if(!Number.isFinite(amount)||amount<20){$("depositFeedback").textContent="Minimum deposit is 20 ETB.";return;}
- if(!reference&&!proof){$("depositFeedback").textContent="Enter your Telebirr transaction ID or attach a payment screenshot.";return;} if(proof&&proof.size>7*1024*1024){$("depositFeedback").textContent="Screenshot must be smaller than 7 MB.";return;}
+ if(!reference){$("depositFeedback").textContent="Enter your Telebirr Transaction ID. A screenshot alone is not enough.";return;} if(proof&&proof.size>7*1024*1024){$("depositFeedback").textContent="Screenshot must be smaller than 7 MB.";return;}
  $("sendDeposit").disabled=true;
  try{let proofData=null;if(proof){proofData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read screenshot."));reader.readAsDataURL(proof);});}const d=await api("/api/payments",{method:"POST",body:JSON.stringify({kind:"deposit",method:"telebirr",amount,senderReference:reference,proofData})});$("depositFeedback").textContent="Deposit request #"+d.requestId+" sent. Waiting for admin verification. You cannot submit another screenshot or reference number until this request is reviewed.";["depositAmount","depositReference","depositScreenshot","sendDeposit"].forEach(id=>$(id).disabled=true);$("sendDeposit").dataset.pending="true";$("depositAmount").value="";$("depositReference").value="";$("depositScreenshot").value="";$("depositScreenshotName").textContent="No screenshot selected";}
  catch(e){$("depositFeedback").textContent=e.message;if(e.message.toLowerCase().includes("already have a deposit request"))await loadDepositRequestStatus();}
