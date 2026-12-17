@@ -557,9 +557,7 @@ body{padding:6px 6px 0}.wrap{max-width:740px}.stats{gap:4px}
 input,select,textarea{font-size:13px}.modal{padding:12px}.modal-content{max-width:360px;padding:18px;border-radius:16px}.trophy{font-size:42px}.winner-name{font-size:22px;margin:10px 0}.prize{font-size:24px}
 @media(max-width:480px){body{padding:5px 5px 0}.panel{padding:8px}#cardSelection{gap:4px;min-height:220px;max-height:calc(100dvh - 390px)}.card-choice{padding:7px 0;font-size:11px}.slots>div{height:94px}.wallet-actions button{padding:10px 6px;font-size:12px}}
 
-.round-closed-overlay{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(3,8,18,.78)}
-.round-closed-overlay.show{display:flex}.round-closed-card{width:100%;max-width:340px;padding:25px 20px;text-align:center;background:#172338;border:2px solid #facc15;border-radius:20px;box-shadow:0 18px 55px #0009;color:#f8fafc}.round-closed-icon{width:54px;height:54px;margin:0 auto 13px;border-radius:50%;display:grid;place-items:center;background:#facc15;color:#172033;font-size:26px;font-weight:900}.round-closed-card h2{margin:0 0 10px;color:#facc15;font-size:20px;letter-spacing:.5px}.round-closed-card p{margin:0;color:#e2e8f0;font-size:14px;line-height:1.55}.round-closed-card button{width:100%;margin-top:19px;background:#facc15;color:#172033;font-weight:900}
-</style>
+.round-closed-inline{min-height:clamp(420px,68vh,760px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px 10px;color:#172338}.round-closed-hourglass{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:#fff;box-shadow:0 8px 24px #0002;font-size:66px;margin-bottom:54px}.round-closed-inline h2{margin:0 0 24px;color:#172338;font-size:clamp(16px,4vw,21px);font-style:italic;font-weight:900;letter-spacing:2px}.round-closed-inline p{margin:0;color:#64748b;font-size:clamp(12px,3vw,16px);font-weight:800;line-height:1.8;letter-spacing:1.8px;text-transform:uppercase}#game .panel.round-closed-active{background:#e2e8f0;border-color:#cbd5e1}@media(max-width:480px){.round-closed-inline{min-height:clamp(390px,65vh,650px);padding:12px 5px}.round-closed-hourglass{width:112px;height:112px;font-size:56px;margin-bottom:48px}.round-closed-inline h2{letter-spacing:1.5px;margin-bottom:20px}.round-closed-inline p{letter-spacing:1.2px}}</style>
 </head>
 <body>
 <div class="wrap">
@@ -689,17 +687,8 @@ function loadMarks(){try{manualMarks=new Map(JSON.parse(localStorage.getItem("vi
 loadMarks();
 const money=c=>(Number(c||0)/100).toFixed(2)+" ETB";
 function setMessage(text){const el=$("message");el.textContent=text;el.classList.toggle("hidden",!text);}
-function showRoundClosedNotice(){
- let overlay=document.getElementById("roundClosedNotice");
- if(!overlay){
-  overlay=document.createElement("div");overlay.id="roundClosedNotice";overlay.className="round-closed-overlay";
-  overlay.innerHTML='<div class="round-closed-card" role="alertdialog" aria-modal="true" aria-labelledby="roundClosedTitle"><div class="round-closed-icon">!</div><h2 id="roundClosedTitle">GAME IN PROGRESS</h2><p>Please wait for the next buying round to join.</p><button type="button" id="roundClosedOk">OK</button></div>';
-  document.body.appendChild(overlay);
-  overlay.querySelector("#roundClosedOk").addEventListener("click",()=>overlay.classList.remove("show"));
-  overlay.addEventListener("click",event=>{if(event.target===overlay)overlay.classList.remove("show");});
- }
- overlay.classList.add("show");
-}
+function dismissRoundClosedNotice(){const panel=document.querySelector('#game .panel:nth-child(3)');const notice=document.getElementById('roundClosedNotice');if(!panel||!notice)return;[...panel.children].forEach(child=>{if(child!==notice)child.style.removeProperty('display');});notice.remove();panel.classList.remove('round-closed-active');}
+function showRoundClosedNotice(){const panel=document.querySelector('#game .panel:nth-child(3)');if(!panel)return;let notice=document.getElementById('roundClosedNotice');if(!notice){[...panel.children].forEach(child=>{child.style.display='none';});notice=document.createElement('div');notice.id='roundClosedNotice';notice.className='round-closed-inline';notice.innerHTML='<div class="round-closed-hourglass" aria-hidden="true">⌛</div><h2>GAME IN PROGRESS</h2><p>Please wait for the next<br>buying round to join.</p>';panel.appendChild(notice);panel.classList.add('round-closed-active');}}
 function showScreen(name){
  $("lobby").classList.toggle("hidden",name!=="lobby");
  $("game").classList.toggle("hidden",name!=="game");
@@ -967,6 +956,7 @@ function renderState(s){
  $("balance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
  $("gameBalance").textContent=balanceVisible?currentBalanceText:"•••• ETB";
  const r=s.round;
+ if(r?.status!=="drawing")dismissRoundClosedNotice();
  const labels=$("topStats").querySelectorAll("small");
  const values=$("topStats").querySelectorAll("strong");
  if(r?.status==="drawing"){
