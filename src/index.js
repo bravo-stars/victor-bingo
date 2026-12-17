@@ -297,6 +297,40 @@ if (BOT_TOKEN) {
     const balance = user.rows[0] ? (Number(user.rows[0].wallet_cents)/100).toFixed(2) : "0.00";
     await ctx.reply("💰 Your Wallet balance: " + balance + " ETB");
   });
+
+  // Keep only the four requested commands in Telegram's bot menu.
+  bot.api.setMyCommands([
+    {command:"deposit",description:"Deposit Funds"},
+    {command:"withdraw",description:"Withdraw Funds"},
+    {command:"history",description:"Transaction History"},
+    {command:"help",description:"How to Play"}
+  ]).catch(error => console.error("Could not update Telegram command menu:",error.message));
+
+  bot.command("deposit", async ctx => {
+    walletSteps.set(String(ctx.from.id), {kind:"deposit",step:"method"});
+    return ctx.reply("💳 Deposit method\\n\\n📱 Telebirr only\\n\\nChoose Telebirr to continue:",{reply_markup:paymentMethodMenu()});
+  });
+
+  bot.command("withdraw", async ctx => {
+    walletSteps.set(String(ctx.from.id), {kind:"withdrawal",step:"amount"});
+    return ctx.reply("💸 Withdrawal request\\n\\nEnter amount in ETB:");
+  });
+
+  bot.command("history", async ctx => {
+    const user = await pool.query("SELECT id FROM users WHERE telegram_id=$1",[String(ctx.from.id)]);
+    if (!user.rows[0]) return ctx.reply("No wallet transactions yet.");
+    const h = await pool.query("SELECT type,amount_cents,note,created_at FROM wallet_transactions WHERE user_id=$1 ORDER BY id DESC LIMIT 15",[user.rows[0].id]);
+    if (!h.rows.length) return ctx.reply("📜 Transaction History\\n\\nNo transactions yet.");
+    const lines = h.rows.map(x => {
+      const sign = Number(x.amount_cents) >= 0 ? "+" : "";
+      return sign + (Number(x.amount_cents)/100).toFixed(2) + " ETB · " + x.type + (x.note ? " · " + x.note : "");
+    });
+    return ctx.reply("📜 Transaction History\\n\\n" + lines.join("\\n"));
+  });
+
+  bot.command("help", async ctx => {
+    return ctx.reply("📖 Victor Bingo Instructions\\n\\n1. Press Play Victor Bingo to open the game.\\n2. Register with your Telegram account.\\n3. Deposit using Telebirr; admin verifies deposits.\\n4. Each Cartela costs 10 ETB.\\n5. Choose/buy Cartela before the 30-second countdown ends.\\n6. Bingo numbers 1–75 are drawn automatically.\\n7. Complete a row, column, diagonal, or four corners to win.\\n8. 80% of ticket sales goes to winner(s); 20% is the house share.\\n9. Withdrawals are reviewed by the admin.");
+  });
   bot.callbackQuery(/^wallet:(deposit|withdrawal|history|balance)$/, async ctx => {
     const action = ctx.match[1];
     await ctx.answerCallbackQuery();
