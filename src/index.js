@@ -32,7 +32,7 @@ app.get("/api/state", requireTelegramUser, async (req,res) => {
 app.get("/api/card-preview/:cardNumber", requireTelegramUser, async (req,res) => {
   try { res.json(await previewCard(req.victorUser.telegram_id, req.params.cardNumber)); }
   catch(error) {
-    const messages={INVALID_CARD:"Choose a valid Cartela number from 1 to 600.",CARD_SOLD:"This Cartela has already been sold.",ROUND_CLOSED:"This round is closed."};
+    const messages={INVALID_CARD:"Choose a valid Cartela number from 1 to 600.",CARD_SOLD:"This Cartela has already been sold.",ROUND_CLOSED:"Game in progress. Please wait for the next buying round to join."};
     res.status(400).json({error:messages[error.message]||"Could not preview Cartela."});
   }
 });
@@ -55,7 +55,7 @@ app.post("/api/tickets", requireTelegramUser, async (req,res) => {
   } catch(error) {
     const messages = {
       USER_NOT_FOUND:"Player account not found.",
-      ROUND_CLOSED:"This round is closed. Wait for the next round.",
+      ROUND_CLOSED:"Game in progress. Please wait for the next buying round to join.",
       INSUFFICIENT_BALANCE:"Your Wallet balance is not enough. Please deposit first.",
       ROOM_FULL:"All Cartela numbers are sold for this round.",
       MAX_TICKETS:"You can buy a maximum of 2 Cartelas per round.",
