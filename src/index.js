@@ -2,7 +2,7 @@ const express = require("express");
 const { Server } = require("socket.io");
 const { Bot, InlineKeyboard, Keyboard, InputFile } = require("grammy");
 const { pool, testDbConnection, migrateDatabase } = require("./db");
-const { requireTelegramUser, verifyTelegramInitData } = require("./auth");
+const { requireTelegramUser, verifyTelegramInitData, allowUserRequest } = require("./auth");
 const { gameTick, buyTickets, cancelTicket, previewCard, getGameState, claimBingo } = require("./game");
 
 const app = express();
@@ -878,6 +878,7 @@ io.use(async (socket, next) => {
   try {
     const tg = verifyTelegramInitData(socket.handshake.auth?.initData || "");
     if (!tg?.id) return next(new Error("Telegram authentication required"));
+    if (!allowUserRequest(tg.id)) return next(new Error("Too many connections. Please wait one minute and try again."));
     const result = await pool.query(
       "INSERT INTO users(telegram_id,first_name,username) VALUES($1,$2,$3) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username RETURNING id,telegram_id,first_name,username,phone_number",
       [String(tg.id), String(tg.first_name || "Player").slice(0,100), tg.username ? String(tg.username).slice(0,100) : null]
