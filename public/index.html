@@ -630,7 +630,7 @@ input,select,textarea{font-size:13px}.modal{padding:12px}.modal-content{max-widt
    <button type="button" id="chooseTelebirr" class="choose-telebirr">Choose Telebirr to continue</button>
   </section>
   <div id="depositPaymentSteps" class="hidden">
-  <section class="wallet-step"><h3>① Send money by Telebirr to</h3><div class="account-number"><strong>0945723383</strong><button type="button" id="copyTelebirr">COPY</button></div></section>
+  <section class="wallet-step"><h3>① Send money by Telebirr to</h3><div class="account-number"><strong>0905061445</strong><button type="button" id="copyTelebirr">COPY</button></div></section>
   <section class="wallet-step"><h3>② Confirm your payment</h3>
    <label>Amount sent (ETB)</label><input id="depositAmount" type="number" min="20" placeholder="Minimum 20" />
    <label>Telebirr SMS or transaction ID</label><textarea id="depositReference" placeholder="Paste the whole Telebirr SMS, or just the transaction ID"></textarea>
@@ -1088,7 +1088,7 @@ document.getElementById("chooseTelebirr").addEventListener("click",()=>{document
 document.getElementById("openWithdraw").addEventListener("click",()=>{walletModal("withdrawModal");$("withdrawBalance").textContent=currentBalanceText;});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.close).classList.remove("show")));
 document.querySelectorAll(".wallet-modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("show");}));
-$("copyTelebirr").addEventListener("click",async()=>{try{await navigator.clipboard.writeText("0945723383");$("copyTelebirr").textContent="COPIED";}catch(e){$("depositFeedback").textContent="Telebirr number: 0945723383";}});
+$("copyTelebirr").addEventListener("click",async()=>{try{await navigator.clipboard.writeText("0905061445");$("copyTelebirr").textContent="COPIED";}catch(e){$("depositFeedback").textContent="Telebirr number: 0905061445";}});
 $("depositScreenshot").addEventListener("change",()=>{$("depositScreenshotName").textContent=$("depositScreenshot").files[0]?.name||"No screenshot selected";});
  $("sendDeposit").addEventListener("click",async()=>{
  const amount=Number($("depositAmount").value),reference=$("depositReference").value.trim(),proof=$("depositScreenshot").files[0];
