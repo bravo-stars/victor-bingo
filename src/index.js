@@ -141,7 +141,7 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
       if (reference) {
         await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[ "victor-deposit-ref:" + reference ]);
         const duplicate = await client.query(
-          "SELECT id FROM payment_requests WHERE kind='deposit' AND lower(btrim(sender_reference))=$1 AND status IN ('pending','approved') LIMIT 1",
+          "SELECT id FROM payment_requests WHERE kind='deposit' AND lower(btrim(sender_reference))=$1 LIMIT 1",
           [reference]
         );
         if (duplicate.rows[0]) throw new Error("DUPLICATE_PAYMENT_REFERENCE");
