@@ -88,6 +88,15 @@ ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS payout_account TEXT;
 
 ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS proof_file_id TEXT;
 
+-- Store a SHA-256 fingerprint for every submitted deposit screenshot.
+-- This prevents the exact same image file from being submitted again,
+-- even when the player changes the Transaction ID / Reference Number.
+ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS proof_sha256 TEXT;
+CREATE UNIQUE INDEX IF NOT EXISTS payment_requests_deposit_proof_unique
+  ON payment_requests (proof_sha256)
+  WHERE kind='deposit' AND proof_sha256 IS NOT NULL;
+
+
 
 -- Admin controls: pause/resume state and persistent runtime game settings.
 ALTER TABLE game_rounds ADD COLUMN IF NOT EXISTS paused_from_status TEXT;
