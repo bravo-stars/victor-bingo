@@ -62,6 +62,21 @@ CREATE TABLE IF NOT EXISTS payment_requests (
 CREATE INDEX IF NOT EXISTS round_tickets_round_idx ON round_tickets(round_id);
 CREATE INDEX IF NOT EXISTS drawn_balls_round_idx ON drawn_balls(round_id);
 CREATE INDEX IF NOT EXISTS wallet_transactions_user_idx ON wallet_transactions(user_id, created_at DESC);
+-- Preserve any legacy duplicate submissions for audit, while removing the
+-- duplicate value from later rows so the unique index can be created safely.
+ALTER TABLE payment_requests ADD COLUMN IF NOT EXISTS duplicate_reference_audit TEXT;
+WITH ranked_references AS (
+  SELECT id, sender_reference,
+         ROW_NUMBER() OVER (PARTITION BY lower(btrim(sender_reference)) ORDER BY id) AS row_number
+  FROM payment_requests
+  WHERE kind = 'deposit' AND sender_reference IS NOT NULL AND btrim(sender_reference) <> ''
+)
+UPDATE payment_requests AS p
+SET duplicate_reference_audit = ranked_references.sender_reference,
+    sender_reference = NULL
+FROM ranked_references
+WHERE p.id = ranked_references.id AND ranked_references.row_number > 1;
+
 CREATE INDEX IF NOT EXISTS payment_requests_status_idx ON payment_requests(status, created_at);
 -- A Telebirr deposit transaction reference may belong to only one request/player.
 -- Normalize case and surrounding whitespace so cosmetic differences cannot bypass the rule.
