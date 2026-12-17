@@ -564,7 +564,7 @@ B  I  N  G  O
     if (!player.rows[0]?.phone_number) {
       const keyboard = new Keyboard().requestContact("📱 Share My Phone Number").resized().oneTime();
       return ctx.reply(
-        "📱 Hey there!\n\nBefore you can play Victor Bingo, please share your own phone number. Tap the button below to get started.\n\n📱 እንኳን ወደ Victor Bingo በደህና መጡ! ለመጫወት የራስዎን ስልክ ቁጥር ያጋሩ።",
+        "🎉 Welcome to Victor Bingo!\nእንኳን ወደ Victor Bingo በደህና መጡ!\n\nTo get started, please share your own phone number using the button below.\n\n📱 ለመጫወት የራስዎን ስልክ ቁጥር ያጋሩ።",
         {reply_markup:keyboard}
       );
     }
