@@ -76,4 +76,4 @@ async function requireTelegramUser(req, res, next) {
   }
 }
 
-module.exports = { requireTelegramUser, verifyTelegramInitData };
+module.exports = { requireTelegramUser, verifyTelegramInitData, allowUserRequest };
