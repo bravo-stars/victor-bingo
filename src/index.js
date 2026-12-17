@@ -2,7 +2,7 @@ const express = require("express");
 const { Server } = require("socket.io");
 const { Bot, InlineKeyboard, Keyboard, InputFile } = require("grammy");
 const { pool, testDbConnection, migrateDatabase } = require("./db");
-const { requireTelegramUser, verifyTelegramInitData } = require("./auth");
+const { requireTelegramUser, verifyTelegramInitData, allowUserRequest } = require("./auth");
 const { gameTick, buyTickets, cancelTicket, previewCard, getGameState, claimBingo } = require("./game");
 
 const app = express();
@@ -135,8 +135,17 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
   try {
     await client.query("BEGIN");
     if (kind === "deposit") {
-      // Serialize deposit submissions per player and prevent duplicate pending requests.
+      // Serialize this player's requests and globally serialize a supplied Telebirr reference.
       await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[req.victorUser.id]);
+      const reference = String(senderReference || "").trim().toLowerCase().slice(0,120);
+      if (reference) {
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[ "victor-deposit-ref:" + reference ]);
+        const duplicate = await client.query(
+          "SELECT id FROM payment_requests WHERE kind='deposit' AND lower(btrim(sender_reference))=$1 LIMIT 1",
+          [reference]
+        );
+        if (duplicate.rows[0]) throw new Error("DUPLICATE_PAYMENT_REFERENCE");
+      }
       const pending = await client.query(
         "SELECT id FROM payment_requests WHERE user_id=$1 AND kind='deposit' AND status='pending' LIMIT 1",
         [req.victorUser.id]
@@ -172,8 +181,9 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
         }
         await notifyAdminDeposit(requestId, {skipPhoto: Boolean(proofData)});
       } catch(notifyError) {
-        console.error("Could not notify admin about Mini App deposit:",notifyError);
-        throw new Error("Your request was saved, but admin notification failed. Please contact support with request #"+requestId+".");
+        // The payment request is already committed. Never tell the player it failed,
+        // because retrying could create confusion or duplicate proof submissions.
+        console.error("Deposit request #"+requestId+" was saved, but admin notification failed:",notifyError.message);
       }
     }
     if(kind==="withdrawal"){
@@ -198,7 +208,8 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
     res.json({ok:true,requestId:result.rows[0].id,status:"pending"});
   } catch(error) {
     await client.query("ROLLBACK");
-    res.status(400).json({error:error.message==="INSUFFICIENT_BALANCE"?"Insufficient Wallet balance.":error.message==="PENDING_DEPOSIT_EXISTS"?"You already have a deposit request waiting for admin review. Please wait for the result before sending another screenshot or reference number.":"Could not create payment request."});
+    const duplicateReference = error.message==="DUPLICATE_PAYMENT_REFERENCE" || (error.code==="23505" && error.constraint==="payment_requests_deposit_reference_unique");
+    res.status(400).json({error:duplicateReference?"This Telebirr transaction ID has already been submitted. Each payment can be used only once.":error.message==="INSUFFICIENT_BALANCE"?"Insufficient Wallet balance.":error.message==="PENDING_DEPOSIT_EXISTS"?"You already have a deposit request waiting for admin review. Please wait for the result before sending another screenshot or reference number.":"Could not create payment request."});
   } finally { client.release(); }
 });
 
@@ -868,6 +879,7 @@ io.use(async (socket, next) => {
   try {
     const tg = verifyTelegramInitData(socket.handshake.auth?.initData || "");
     if (!tg?.id) return next(new Error("Telegram authentication required"));
+    if (!allowUserRequest(tg.id)) return next(new Error("Too many connections. Please wait one minute and try again."));
     const result = await pool.query(
       "INSERT INTO users(telegram_id,first_name,username) VALUES($1,$2,$3) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username RETURNING id,telegram_id,first_name,username,phone_number",
       [String(tg.id), String(tg.first_name || "Player").slice(0,100), tg.username ? String(tg.username).slice(0,100) : null]

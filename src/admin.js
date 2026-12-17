@@ -4,10 +4,25 @@ const { verifyTelegramInitData } = require("./auth");
 const { TICKET_PRICE_CENTS, COUNTDOWN_SECONDS, BALL_INTERVAL_MS, MAX_TICKETS_PER_USER, getGameConfig } = require("./game");
 const router = express.Router();
 const ADMIN_ID = String(process.env.ADMIN_TELEGRAM_ID || process.env.ADMIN_ID || "").trim();
+let adminWindowStartedAt = 0;
+let adminWindowCount = 0;
 router.use((req,res,next) => {
   const tg = verifyTelegramInitData(req.get("X-Telegram-Init-Data") || "");
-  if (!tg?.id || !ADMIN_ID || String(tg.id) !== ADMIN_ID) return res.status(403).json({error:"Admin access denied. Open this page from the authorized Victor Bingo admin Telegram account."});
-  req.adminTelegramId = String(tg.id); next();
+  if (!tg?.id || !ADMIN_ID || String(tg.id) !== ADMIN_ID) {
+    return res.status(403).json({error:"Admin access denied. Open this page from the authorized Victor Bingo admin Telegram account."});
+  }
+  const now = Date.now();
+  if (now - adminWindowStartedAt >= 60000) {
+    adminWindowStartedAt = now;
+    adminWindowCount = 0;
+  }
+  adminWindowCount += 1;
+  if (adminWindowCount > 300) {
+    res.set("Retry-After", "60");
+    return res.status(429).json({error:"Too many admin requests. Wait one minute and try again."});
+  }
+  req.adminTelegramId = String(tg.id);
+  return next();
 });
 router.get("/overview", async (req,res) => {
   try {
