@@ -166,11 +166,11 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
           const match=proofData.match(/^data:(image\/(?:png|jpe?g|webp));base64,(.+)$/i);
           if(!match) throw new Error("Invalid payment screenshot data.");
           const buffer=Buffer.from(match[2],"base64");
-          const sent=await bot.api.sendPhoto(ADMIN_ID,new InputFile(buffer,"payment-proof"),{caption:"📥 NEW DEPOSIT REQUEST #"+requestId+"\nScreenshot attached. Details follow.",reply_markup:new InlineKeyboard().text("⏳ Loading details…","payment:pending:"+requestId)});
+          const sent=await bot.api.sendPhoto(ADMIN_ID,new InputFile(buffer,"payment-proof"),{caption:"📷 Deposit screenshot for request #"+requestId});
           const photoId=sent.photo?.[sent.photo.length-1]?.file_id;
           if(photoId) await pool.query("UPDATE payment_requests SET proof_file_id=$1 WHERE id=$2",[photoId,requestId]);
         }
-        await notifyAdminDeposit(requestId);
+        await notifyAdminDeposit(requestId, {skipPhoto: Boolean(proofData)});
       } catch(notifyError) {
         console.error("Could not notify admin about Mini App deposit:",notifyError);
         throw new Error("Your request was saved, but admin notification failed. Please contact support with request #"+requestId+".");
@@ -246,7 +246,7 @@ async function reviewPayment(requestId, action, adminId) {
   finally { client.release(); }
 }
 
-async function notifyAdminDeposit(requestId) {
+async function notifyAdminDeposit(requestId, options = {}) {
   if (!bot || !ADMIN_ID) throw new Error("Admin Telegram notification is not configured.");
   const result = await pool.query(
     "SELECT p.id,p.method,p.amount_cents,p.sender_reference,p.proof_file_id,u.telegram_id,u.first_name,u.username,u.phone_number FROM payment_requests p JOIN users u ON u.id=p.user_id WHERE p.id=$1 AND p.kind='deposit'",
@@ -267,7 +267,7 @@ async function notifyAdminDeposit(requestId) {
   const keyboard = new InlineKeyboard()
     .text("✅ Approve", "payment:approve:" + p.id)
     .text("❌ Reject", "payment:reject:" + p.id);
-  if (p.proof_file_id) {
+  if (p.proof_file_id && !options.skipPhoto) {
     await bot.api.sendPhoto(ADMIN_ID, p.proof_file_id, {caption, reply_markup:keyboard});
   } else {
     await bot.api.sendMessage(ADMIN_ID, caption, {reply_markup:keyboard});
