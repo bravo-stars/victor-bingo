@@ -135,8 +135,17 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
   try {
     await client.query("BEGIN");
     if (kind === "deposit") {
-      // Serialize deposit submissions per player and prevent duplicate pending requests.
+      // Serialize this player's requests and globally serialize a supplied Telebirr reference.
       await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[req.victorUser.id]);
+      const reference = String(senderReference || "").trim().toLowerCase().slice(0,120);
+      if (reference) {
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[ "victor-deposit-ref:" + reference ]);
+        const duplicate = await client.query(
+          "SELECT id FROM payment_requests WHERE kind='deposit' AND lower(btrim(sender_reference))=$1 AND status IN ('pending','approved') LIMIT 1",
+          [reference]
+        );
+        if (duplicate.rows[0]) throw new Error("DUPLICATE_PAYMENT_REFERENCE");
+      }
       const pending = await client.query(
         "SELECT id FROM payment_requests WHERE user_id=$1 AND kind='deposit' AND status='pending' LIMIT 1",
         [req.victorUser.id]
