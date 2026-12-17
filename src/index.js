@@ -1,4 +1,5 @@
 const express = require("express");
+const crypto = require("crypto");
 const { Server } = require("socket.io");
 const { Bot, InlineKeyboard, Keyboard, InputFile } = require("grammy");
 const { pool, testDbConnection, migrateDatabase } = require("./db");
@@ -128,6 +129,12 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
   }
   if (kind === "deposit" && !String(senderReference || "").trim() && !proofData) return res.status(400).json({error:"Enter a Transaction ID or upload a payment screenshot."});
   if (kind === "deposit" && proofData && (typeof proofData!=="string" || !/^data:image\/(png|jpe?g|webp);base64,/i.test(proofData) || proofData.length>9500000)) return res.status(400).json({error:"Attach a valid image smaller than 7 MB."});
+  let proofSha256 = null;
+  if (kind === "deposit" && proofData) {
+    const imageMatch = proofData.match(/^data:image\/(?:png|jpe?g|webp);base64,(.+)$/i);
+    if (!imageMatch) return res.status(400).json({error:"Attach a valid payment screenshot smaller than 7 MB."});
+    proofSha256 = crypto.createHash("sha256").update(Buffer.from(imageMatch[1],"base64")).digest("hex");
+  }
   if (kind === "withdrawal" && (!payoutAccount || String(payoutAccount).trim().length < 5)) {
     return res.status(400).json({error:"Enter the account or phone number for the withdrawal."});
   }
@@ -146,6 +153,14 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
         );
         if (duplicate.rows[0]) throw new Error("DUPLICATE_PAYMENT_REFERENCE");
       }
+      if (proofSha256) {
+        await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",[ "victor-deposit-proof:" + proofSha256 ]);
+        const duplicateProof = await client.query(
+          "SELECT id FROM payment_requests WHERE kind='deposit' AND proof_sha256=$1 LIMIT 1",
+          [proofSha256]
+        );
+        if (duplicateProof.rows[0]) throw new Error("DUPLICATE_PAYMENT_PROOF");
+      }
       const pending = await client.query(
         "SELECT id FROM payment_requests WHERE user_id=$1 AND kind='deposit' AND status='pending' LIMIT 1",
         [req.victorUser.id]
@@ -158,8 +173,8 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
       await client.query("UPDATE users SET wallet_cents=wallet_cents-$1 WHERE id=$2",[cents,req.victorUser.id]);
     }
     const result = await client.query(
-      "INSERT INTO payment_requests(user_id,kind,method,amount_cents,payout_account,sender_reference) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,status",
-      [req.victorUser.id,kind,method,cents,kind==="withdrawal"?String(payoutAccount).trim():null,senderReference?String(senderReference).trim().slice(0,120):null]
+      "INSERT INTO payment_requests(user_id,kind,method,amount_cents,payout_account,sender_reference,proof_sha256) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,status",
+      [req.victorUser.id,kind,method,cents,kind==="withdrawal"?String(payoutAccount).trim():null,senderReference?String(senderReference).trim().slice(0,120):null,kind==="deposit"?proofSha256:null]
     );
     if (kind === "withdrawal") {
       await client.query(
@@ -209,7 +224,12 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
   } catch(error) {
     await client.query("ROLLBACK");
     const duplicateReference = error.message==="DUPLICATE_PAYMENT_REFERENCE" || (error.code==="23505" && error.constraint==="payment_requests_deposit_reference_unique");
-    res.status(400).json({error:duplicateReference?"❌ This Transaction ID has already been used. Please enter a new Transaction ID.":error.message==="INSUFFICIENT_BALANCE"?"Insufficient Wallet balance.":error.message==="PENDING_DEPOSIT_EXISTS"?"You already have a deposit request waiting for admin review. Please wait for the result before sending another screenshot or reference number.":"Could not create payment request."});
+    const duplicateProof = error.message==="DUPLICATE_PAYMENT_PROOF" || (error.code==="23505" && error.constraint==="payment_requests_deposit_proof_unique");
+    res.status(400).json({error:duplicateReference || duplicateProof
+      ?"❌ This payment has already been used! The Transaction ID, Reference Number, or Screenshot was submitted before. Please submit a new payment."
+      :error.message==="INSUFFICIENT_BALANCE"?"Insufficient Wallet balance."
+      :error.message==="PENDING_DEPOSIT_EXISTS"?"You already have a deposit request waiting for admin review. Please wait for the result before sending another screenshot or reference number."
+      :"Could not create payment request."});
   } finally { client.release(); }
 });
 
