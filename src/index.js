@@ -278,6 +278,26 @@ if (BOT_TOKEN) {
   bot = new Bot(BOT_TOKEN);
   const walletSteps = new Map();
   const adminSteps = new Map();
+  const formatDailyWalletHistory = rows => {
+    const days = new Map();
+    for (const x of rows) {
+      const date = new Date(x.created_at);
+      const day = date.toLocaleDateString("en-GB", {timeZone:"Africa/Addis_Ababa", weekday:"long", day:"2-digit", month:"short", year:"numeric"});
+      if (!days.has(day)) days.set(day, {items:[], income:0, expense:0});
+      const group = days.get(day);
+      const cents = Number(x.amount_cents);
+      if (cents >= 0) group.income += cents;
+      else group.expense += Math.abs(cents);
+      const time = date.toLocaleTimeString("en-GB", {timeZone:"Africa/Addis_Ababa", hour:"2-digit", minute:"2-digit"});
+      group.items.push(time + " · " + (cents >= 0 ? "+" : "") + (cents/100).toFixed(2) + " ETB · " + x.type + (x.note ? " · " + x.note : ""));
+    }
+    return [...days.entries()].map(([day,g]) =>
+      "📅 " + day + "\\n" + g.items.join("\\n") +
+      "\\nDaily income: +" + (g.income/100).toFixed(2) + " ETB" +
+      "\\nDaily expenses: -" + (g.expense/100).toFixed(2) + " ETB" +
+      "\\n━━━━━━━━━━━━━━━━━━"
+    ).join("\\n");
+  };
   const walletMenu = () => new InlineKeyboard()
     .text("💳 Deposit", "wallet:deposit").text("💸 Withdrawal", "wallet:withdrawal").row()
     .text("📜 Wallet History", "wallet:history").text("💰 Balance", "wallet:balance");
@@ -322,13 +342,9 @@ if (BOT_TOKEN) {
   bot.command("history", async ctx => {
     const user = await pool.query("SELECT id FROM users WHERE telegram_id=$1",[String(ctx.from.id)]);
     if (!user.rows[0]) return ctx.reply("No wallet transactions yet.");
-    const h = await pool.query("SELECT type,amount_cents,note,created_at FROM wallet_transactions WHERE user_id=$1 ORDER BY id DESC LIMIT 15",[user.rows[0].id]);
+    const h = await pool.query("SELECT type,amount_cents,note,created_at FROM wallet_transactions WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 30",[user.rows[0].id]);
     if (!h.rows.length) return ctx.reply("📜 Transaction History\\n\\nNo transactions yet.");
-    const lines = h.rows.map(x => {
-      const sign = Number(x.amount_cents) >= 0 ? "+" : "";
-      return sign + (Number(x.amount_cents)/100).toFixed(2) + " ETB · " + x.type + (x.note ? " · " + x.note : "");
-    });
-    return ctx.reply("📜 Transaction History\\n\\n" + lines.join("\\n"));
+    return ctx.reply("📜 DAILY TRANSACTION HISTORY\\n\\n" + formatDailyWalletHistory(h.rows));
   });
 
   bot.command("play", async ctx => {
@@ -376,13 +392,9 @@ B  I  N  G  O
     if (action === "history") {
       const u = await pool.query("SELECT id FROM users WHERE telegram_id=$1",[String(ctx.from.id)]);
       if (!u.rows[0]) return ctx.reply("No wallet transactions yet.");
-      const h = await pool.query("SELECT type,amount_cents,note,created_at FROM wallet_transactions WHERE user_id=$1 ORDER BY id DESC LIMIT 15",[u.rows[0].id]);
-      if (!h.rows.length) return ctx.reply("📜 Wallet History\n\nNo transactions yet.");
-      const lines = h.rows.map(x => {
-        const sign = Number(x.amount_cents) >= 0 ? "+" : "";
-        return sign + (Number(x.amount_cents)/100).toFixed(2) + " ETB · " + x.type + (x.note ? " · " + x.note : "");
-      });
-      return ctx.reply("📜 Wallet History\n\n" + lines.join("\n"));
+      const h = await pool.query("SELECT type,amount_cents,note,created_at FROM wallet_transactions WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 30",[u.rows[0].id]);
+      if (!h.rows.length) return ctx.reply("📜 Wallet History\\n\\nNo transactions yet.");
+      return ctx.reply("📜 DAILY TRANSACTION HISTORY\\n\\n" + formatDailyWalletHistory(h.rows));
     }
     if (action === "deposit") {
       walletSteps.set(String(ctx.from.id), {kind:"deposit",step:"method"});
