@@ -24,7 +24,7 @@ Required:
 
 Optional:
 - `BOT_USERNAME`: Telegram bot username without or with @; used to show the bot link on the web page.
-- `PAYMENT_ACCOUNT_NAME`: deposit account holder (default: Samuel Adino).
+- `PAYMENT_ACCOUNT_NAME`: deposit account holder (default: Samuel).
 - `TELEBIRR_NUMBER`: Telebirr payment number (default: 0945723383).
 - `CBE_BIRR_NUMBER`: CBE Birr payment number (default: 0945723383).
 - `BALL_INTERVAL_MS`: ball interval in milliseconds (default: 6000).
