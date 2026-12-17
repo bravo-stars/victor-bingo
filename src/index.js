@@ -181,8 +181,9 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
         }
         await notifyAdminDeposit(requestId, {skipPhoto: Boolean(proofData)});
       } catch(notifyError) {
-        console.error("Could not notify admin about Mini App deposit:",notifyError);
-        throw new Error("Your request was saved, but admin notification failed. Please contact support with request #"+requestId+".");
+        // The payment request is already committed. Never tell the player it failed,
+        // because retrying could create confusion or duplicate proof submissions.
+        console.error("Deposit request #"+requestId+" was saved, but admin notification failed:",notifyError.message);
       }
     }
     if(kind==="withdrawal"){
