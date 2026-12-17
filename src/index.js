@@ -338,7 +338,33 @@ if (BOT_TOKEN) {
   });
 
   bot.command("help", async ctx => {
-    return ctx.reply("📖 Victor Bingo Instructions\\n\\n1. Press Play Victor Bingo to open the game.\\n2. Register with your Telegram account.\\n3. Deposit using Telebirr; admin verifies deposits.\\n4. Each Cartela costs 10 ETB.\\n5. Choose/buy Cartela before the 30-second countdown ends.\\n6. Bingo numbers 1–75 are drawn automatically.\\n7. Complete a row, column, diagonal, or four corners to win.\\n8. 80% of ticket sales goes to winner(s); 20% is the house share.\\n9. Withdrawals are reviewed by the admin.");
+    return ctx.reply(`ℹ️ የጨዋታ ህጎች (Game Rules)
+━━━━━━━━━━━━━━━━━━
+
+🎯 ለማሸነፍ በCartela ላይ ከሚከተሉት አንዱን ቀድሞ ማሟላት አለብህ፦
+
+1️⃣ አንድ ሙሉ መስመር (አግድም፣ ቁልቁል ወይም ሰያፍ)
+2️⃣ አራቱንም ኮርነሮች (4 Corners)
+
+🟩 የአንድ መስመር ምሳሌ፦
+B  I  N  G  O
+✅ ✅ ✅ ✅ ✅
+⬜ ⬜ ⬜ ⬜ ⬜
+⬜ ⬜ ⬜ ⬜ ⬜
+⬜ ⬜ ⬜ ⬜ ⬜
+⬜ ⬜ ⬜ ⬜ ⬜
+
+🟩 የአራቱ ኮርነሮች ምሳሌ፦
+B  I  N  G  O
+✅ ⬜ ⬜ ⬜ ✅
+⬜ ⬜ ⬜ ⬜ ⬜
+⬜ ⬜ ⬜ ⬜ ⬜
+⬜ ⬜ ⬜ ⬜ ⬜
+✅ ⬜ ⬜ ⬜ ✅
+
+💰 ከአንድ በላይ አሸናፊ ከተገኘ፣ ደራሹ ገንዘብ በአሸናፊዎቹ መካከል እኩል ይከፋፈላል።
+
+🎉 የተጠሩትን ቁጥሮች በCartelaህ ላይ ተከታተል፤ የማሸነፊያ ቅጥ ሲሟላ BINGO በማለት አሳውቅ!`);
   });
   bot.callbackQuery(/^wallet:(deposit|withdrawal|history|balance)$/, async ctx => {
     const action = ctx.match[1];
