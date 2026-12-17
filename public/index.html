@@ -991,6 +991,8 @@ function renderState(s){
   showScreen("game");
   $("time").textContent=(r.drawCountdown??6)+"s";
   renderBalls(s);renderTickets(s);
+  if(!s.tickets||s.tickets.length===0)showRoundClosedNotice();
+  else dismissRoundClosedNotice();
  }else{
   showScreen("winner");
   $("time").textContent=(r.countdown??10)+"s";
