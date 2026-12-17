@@ -819,7 +819,11 @@ function unlockBallAudio(){
 document.addEventListener("pointerdown",unlockBallAudio,{once:true,passive:true});
 document.addEventListener("touchstart",unlockBallAudio,{once:true,passive:true});
 function speakLatestBall(number,roundId){
- if(!soundEnabled||number==null)return;
+ // Only players who own at least one Cartela in this round may hear called-number audio.
+ if(!soundEnabled||number==null||!currentState?.tickets?.length){
+  if(activeBallAudio){activeBallAudio.pause();activeBallAudio.currentTime=0;activeBallAudio=null;}
+  return;
+ }
  const n=Number(number);
  if(!Number.isInteger(n)||n<1||n>75)return;
  const key=String(roundId)+":"+String(n);
