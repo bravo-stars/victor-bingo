@@ -300,6 +300,9 @@ if (BOT_TOKEN) {
 
   // Keep only the four requested commands in Telegram's bot menu.
   bot.api.setMyCommands([
+    {command:"start",description:"Start Victor Bingo"},
+    {command:"play",description:"Open Bingo Game"},
+    {command:"balance",description:"Check Wallet Balance"},
     {command:"deposit",description:"Deposit Funds"},
     {command:"withdraw",description:"Withdraw Funds"},
     {command:"history",description:"Transaction History"},
@@ -326,6 +329,12 @@ if (BOT_TOKEN) {
       return sign + (Number(x.amount_cents)/100).toFixed(2) + " ETB · " + x.type + (x.note ? " · " + x.note : "");
     });
     return ctx.reply("📜 Transaction History\\n\\n" + lines.join("\\n"));
+  });
+
+  bot.command("play", async ctx => {
+    return ctx.reply("🎮 Open Victor Bingo and join the game:", {
+      reply_markup: new InlineKeyboard().webApp("🎮 Play Victor Bingo", BASE_URL + "/")
+    });
   });
 
   bot.command("help", async ctx => {
