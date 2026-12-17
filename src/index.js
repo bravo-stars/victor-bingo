@@ -106,6 +106,19 @@ app.get("/api/wallet/history", requireTelegramUser, async (req,res) => {
   } catch(error) { res.status(500).json({error:"Could not load wallet history."}); }
 });
 
+app.get("/api/payments/pending-deposit", requireTelegramUser, async (req,res) => {
+  try {
+    const result = await pool.query(
+      "SELECT id,status,amount_cents,created_at FROM payment_requests WHERE user_id=$1 AND kind='deposit' AND status='pending' ORDER BY id DESC LIMIT 1",
+      [req.victorUser.id]
+    );
+    res.json({pending:result.rows[0] || null});
+  } catch(error) {
+    console.error("Could not check pending deposit:",error);
+    res.status(500).json({error:"Could not check your deposit request."});
+  }
+});
+
 app.post("/api/payments", requireTelegramUser, async (req,res) => {
   const {kind,method,amount,payoutAccount,senderReference,proofData} = req.body || {};
   const cents = Math.round(Number(amount) * 100);
@@ -121,6 +134,15 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
+    if (kind === "deposit") {
+      // Serialize deposit submissions per player and prevent duplicate pending requests.
+      await client.query("SELECT id FROM users WHERE id=$1 FOR UPDATE",[req.victorUser.id]);
+      const pending = await client.query(
+        "SELECT id FROM payment_requests WHERE user_id=$1 AND kind='deposit' AND status='pending' LIMIT 1",
+        [req.victorUser.id]
+      );
+      if (pending.rows[0]) throw new Error("PENDING_DEPOSIT_EXISTS");
+    }
     if (kind === "withdrawal") {
       const wallet = await client.query("SELECT wallet_cents FROM users WHERE id=$1 FOR UPDATE",[req.victorUser.id]);
       if (!wallet.rows[0] || Number(wallet.rows[0].wallet_cents) < cents) throw new Error("INSUFFICIENT_BALANCE");
@@ -180,7 +202,7 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
     res.json({ok:true,requestId:result.rows[0].id,status:"pending"});
   } catch(error) {
     await client.query("ROLLBACK");
-    res.status(400).json({error:error.message==="INSUFFICIENT_BALANCE"?"Insufficient Wallet balance.":"Could not create payment request."});
+    res.status(400).json({error:error.message==="INSUFFICIENT_BALANCE"?"Insufficient Wallet balance.":error.message==="PENDING_DEPOSIT_EXISTS"?"You already have a deposit request waiting for admin review. Please wait for the result before sending another screenshot or reference number.":"Could not create payment request."});
   } finally { client.release(); }
 });
 
