@@ -556,6 +556,9 @@ body{padding:6px 6px 0}.wrap{max-width:740px}.stats{gap:4px}
 .notice{padding:8px;margin-top:8px;font-size:12px}.wallet-actions{gap:7px;margin:9px 0}.wallet-actions button{padding:12px 7px;font-size:13px;border-radius:12px}
 input,select,textarea{font-size:13px}.modal{padding:12px}.modal-content{max-width:360px;padding:18px;border-radius:16px}.trophy{font-size:42px}.winner-name{font-size:22px;margin:10px 0}.prize{font-size:24px}
 @media(max-width:480px){body{padding:5px 5px 0}.panel{padding:8px}#cardSelection{gap:4px;min-height:220px;max-height:calc(100dvh - 390px)}.card-choice{padding:7px 0;font-size:11px}.slots>div{height:94px}.wallet-actions button{padding:10px 6px;font-size:12px}}
+
+.round-closed-overlay{position:fixed;inset:0;z-index:1000;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(3,8,18,.78)}
+.round-closed-overlay.show{display:flex}.round-closed-card{width:100%;max-width:340px;padding:25px 20px;text-align:center;background:#172338;border:2px solid #facc15;border-radius:20px;box-shadow:0 18px 55px #0009;color:#f8fafc}.round-closed-icon{width:54px;height:54px;margin:0 auto 13px;border-radius:50%;display:grid;place-items:center;background:#facc15;color:#172033;font-size:26px;font-weight:900}.round-closed-card h2{margin:0 0 10px;color:#facc15;font-size:20px;letter-spacing:.5px}.round-closed-card p{margin:0;color:#e2e8f0;font-size:14px;line-height:1.55}.round-closed-card button{width:100%;margin-top:19px;background:#facc15;color:#172033;font-weight:900}
 </style>
 </head>
 <body>
@@ -686,6 +689,17 @@ function loadMarks(){try{manualMarks=new Map(JSON.parse(localStorage.getItem("vi
 loadMarks();
 const money=c=>(Number(c||0)/100).toFixed(2)+" ETB";
 function setMessage(text){const el=$("message");el.textContent=text;el.classList.toggle("hidden",!text);}
+function showRoundClosedNotice(){
+ let overlay=document.getElementById("roundClosedNotice");
+ if(!overlay){
+  overlay=document.createElement("div");overlay.id="roundClosedNotice";overlay.className="round-closed-overlay";
+  overlay.innerHTML='<div class="round-closed-card" role="alertdialog" aria-modal="true" aria-labelledby="roundClosedTitle"><div class="round-closed-icon">!</div><h2 id="roundClosedTitle">GAME IN PROGRESS</h2><p>Please wait for the next buying round to join.</p><button type="button" id="roundClosedOk">OK</button></div>';
+  document.body.appendChild(overlay);
+  overlay.querySelector("#roundClosedOk").addEventListener("click",()=>overlay.classList.remove("show"));
+  overlay.addEventListener("click",event=>{if(event.target===overlay)overlay.classList.remove("show");});
+ }
+ overlay.classList.add("show");
+}
 function showScreen(name){
  $("lobby").classList.toggle("hidden",name!=="lobby");
  $("game").classList.toggle("hidden",name!=="game");
@@ -728,9 +742,11 @@ async function loadCardPreview(number) {
   if(currentState)renderSelectionSlots(currentState);
  } catch(e) {
   selectedCards=selectedCards.filter(x=>x!==number);
-  setMessage(e.message);
+  if(e.message.toLowerCase().includes("game in progress")||e.message.includes("ROUND_CLOSED"))showRoundClosedNotice();
+  else setMessage(e.message);
   selectionSignature=null;
   if(currentState)renderSelection(currentState);
+  refresh();
  }
 }
 
@@ -1035,8 +1051,10 @@ async function buyTicket(){
   await refresh();
  }catch(e){
   selectedCards=[];
-  setMessage(e.message);
+  if(e.message.toLowerCase().includes("game in progress")||e.message.includes("ROUND_CLOSED"))showRoundClosedNotice();
+  else setMessage(e.message);
   if(currentState){selectionSignature=null;renderSelection(currentState);}
+  refresh();
  }finally{
   purchaseInProgress=false;
  }
