@@ -19,7 +19,7 @@ app.use("/api/admin", require("./admin"));
 app.get("/health", (req,res) => res.json({ok:true,service:"victor-bingo"}));
 app.get("/api/config", (req,res) => res.json({
   ticketPriceCents:1000,
-  paymentName:process.env.PAYMENT_ACCOUNT_NAME || "Samuel Adino",
+  paymentName:"Samuel",
   telebirrNumber:"0905061445",
   botUrl:process.env.BOT_USERNAME ? "https://t.me/" + process.env.BOT_USERNAME.replace(/^@/,"") : null
 }));
@@ -289,7 +289,7 @@ if (BOT_TOKEN) {
       ? ("0905061445")
       : ("0905061445");
     return ctx.reply("💳 DEPOSIT · " + state.method.toUpperCase() +
-      "\nAccount name: " + (process.env.PAYMENT_ACCOUNT_NAME || "Samuel Adino") +
+      "\nAccount name: " + ("Samuel") +
       "\nPayment number: " + paymentNumber +
       "\n\nEnter the amount you paid in ETB:");
   });
