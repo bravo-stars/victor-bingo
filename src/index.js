@@ -208,7 +208,8 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
     res.json({ok:true,requestId:result.rows[0].id,status:"pending"});
   } catch(error) {
     await client.query("ROLLBACK");
-    res.status(400).json({error:error.message==="INSUFFICIENT_BALANCE"?"Insufficient Wallet balance.":error.message==="PENDING_DEPOSIT_EXISTS"?"You already have a deposit request waiting for admin review. Please wait for the result before sending another screenshot or reference number.":error.message==="DUPLICATE_PAYMENT_REFERENCE"?"This Telebirr transaction ID has already been submitted. Each payment can be used only once.":"Could not create payment request."});
+    const duplicateReference = error.message==="DUPLICATE_PAYMENT_REFERENCE" || (error.code==="23505" && error.constraint==="payment_requests_deposit_reference_unique");
+    res.status(400).json({error:duplicateReference?"This Telebirr transaction ID has already been submitted. Each payment can be used only once.":error.message==="INSUFFICIENT_BALANCE"?"Insufficient Wallet balance.":error.message==="PENDING_DEPOSIT_EXISTS"?"You already have a deposit request waiting for admin review. Please wait for the result before sending another screenshot or reference number.":"Could not create payment request."});
   } finally { client.release(); }
 });
 
