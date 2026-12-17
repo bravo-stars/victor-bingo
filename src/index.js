@@ -393,7 +393,7 @@ B  I  N  G  O
       const u = await pool.query("SELECT id FROM users WHERE telegram_id=$1",[String(ctx.from.id)]);
       if (!u.rows[0]) return ctx.reply("No wallet transactions yet.");
       const h = await pool.query("SELECT type,amount_cents,note,created_at FROM wallet_transactions WHERE user_id=$1 ORDER BY created_at DESC,id DESC LIMIT 30",[u.rows[0].id]);
-      if (!h.rows.length) return ctx.reply("📜 Wallet History\\n\\nNo transactions yet.");
+      if (!h.rows.length) return ctx.reply("📜 Wallet History\n\nNo transactions yet.");
       return ctx.reply("📜 DAILY TRANSACTION HISTORY\\n\\n" + formatDailyWalletHistory(h.rows));
     }
     if (action === "deposit") {
