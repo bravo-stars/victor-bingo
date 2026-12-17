@@ -160,22 +160,18 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
     }
     await client.query("COMMIT");
     if(kind==="deposit"){
-      if(!bot || !ADMIN_ID) throw new Error("Admin notification is not configured. Please contact support.");
       const requestId=result.rows[0].id;
-      const kb=new InlineKeyboard().text("✅ Approve","payment:approve:"+requestId).text("❌ Reject","payment:reject:"+requestId);
-      const adminText="📥 NEW DEPOSIT REQUEST #"+requestId+"\nUser Telegram ID: "+req.victorUser.telegram_id+"\nAmount: "+amount+" ETB\nMethod: Telebirr\nTransaction ID/SMS: "+(senderReference?String(senderReference).trim():"Not provided")+(proofData?"\nPayment screenshot attached.":"\nNo screenshot attached.");
-      try{
-        if(proofData){
+      try {
+        if (proofData) {
           const match=proofData.match(/^data:(image\/(?:png|jpe?g|webp));base64,(.+)$/i);
           if(!match) throw new Error("Invalid payment screenshot data.");
           const buffer=Buffer.from(match[2],"base64");
-          const sent=await bot.api.sendPhoto(ADMIN_ID,new InputFile(buffer,"payment-proof"),{caption:adminText,reply_markup:kb});
+          const sent=await bot.api.sendPhoto(ADMIN_ID,new InputFile(buffer,"payment-proof"),{caption:"📥 NEW DEPOSIT REQUEST #"+requestId+"\nScreenshot attached. Details follow.",reply_markup:new InlineKeyboard().text("⏳ Loading details…","payment:pending:"+requestId)});
           const photoId=sent.photo?.[sent.photo.length-1]?.file_id;
           if(photoId) await pool.query("UPDATE payment_requests SET proof_file_id=$1 WHERE id=$2",[photoId,requestId]);
-        }else{
-          await bot.api.sendMessage(ADMIN_ID,adminText,{reply_markup:kb});
         }
-      }catch(notifyError){
+        await notifyAdminDeposit(requestId);
+      } catch(notifyError) {
         console.error("Could not notify admin about Mini App deposit:",notifyError);
         throw new Error("Your request was saved, but admin notification failed. Please contact support with request #"+requestId+".");
       }
@@ -248,6 +244,34 @@ async function reviewPayment(requestId, action, adminId) {
     return request;
   } catch(error) { await client.query("ROLLBACK"); throw error; }
   finally { client.release(); }
+}
+
+async function notifyAdminDeposit(requestId) {
+  if (!bot || !ADMIN_ID) throw new Error("Admin Telegram notification is not configured.");
+  const result = await pool.query(
+    "SELECT p.id,p.method,p.amount_cents,p.sender_reference,p.proof_file_id,u.telegram_id,u.first_name,u.username,u.phone_number FROM payment_requests p JOIN users u ON u.id=p.user_id WHERE p.id=$1 AND p.kind='deposit'",
+    [requestId]
+  );
+  const p = result.rows[0];
+  if (!p) throw new Error("Deposit request not found.");
+  const name = p.first_name || "Player";
+  const player = name + (p.username ? " (@" + p.username + ")" : "");
+  const caption = "📥 NEW DEPOSIT REQUEST #" + p.id +
+    "\nPlayer: " + player +
+    "\nPhone: " + (p.phone_number || "Not shared") +
+    "\nTelegram ID: " + p.telegram_id +
+    "\nMethod: " + String(p.method).toUpperCase() +
+    "\nAmount: " + (Number(p.amount_cents)/100).toFixed(2) + " ETB" +
+    "\nReference: " + (p.sender_reference || "Not provided") +
+    "\nScreenshot: " + (p.proof_file_id ? "Attached" : "Not attached");
+  const keyboard = new InlineKeyboard()
+    .text("✅ Approve", "payment:approve:" + p.id)
+    .text("❌ Reject", "payment:reject:" + p.id);
+  if (p.proof_file_id) {
+    await bot.api.sendPhoto(ADMIN_ID, p.proof_file_id, {caption, reply_markup:keyboard});
+  } else {
+    await bot.api.sendMessage(ADMIN_ID, caption, {reply_markup:keyboard});
+  }
 }
 
 if (BOT_TOKEN) {
@@ -332,14 +356,8 @@ if (BOT_TOKEN) {
       );
       await client.query("COMMIT");
       walletSteps.delete(String(ctx.from.id));
-      const caption = "📥 NEW DEPOSIT REQUEST #" + req.rows[0].id +
-        "\nPlayer Telegram ID: " + ctx.from.id +
-        "\nMethod: " + state.method.toUpperCase() +
-        "\nAmount: " + (state.amount/100).toFixed(2) + " ETB";
-      if (ADMIN_ID) {
-        try { await bot.api.sendPhoto(ADMIN_ID,proofFileId,{caption,reply_markup:new InlineKeyboard().text("✅ Approve","payment:approve:"+req.rows[0].id).text("❌ Reject","payment:reject:"+req.rows[0].id)}); }
-        catch (sendError) { console.error("Could not forward deposit proof to admin:",sendError.message); }
-      }
+      try { await notifyAdminDeposit(req.rows[0].id); }
+      catch (sendError) { console.error("Could not forward deposit proof to admin:",sendError.message); }
       return ctx.reply("✅ DEPOSIT request submitted.\nRequest ID: #" + req.rows[0].id +
         "\nAmount: " + (state.amount/100).toFixed(2) + " ETB\nStatus: Pending admin review.\n\nYour screenshot has been sent for verification. Your Wallet will be credited only after admin approval.");
     } catch(error) {
@@ -434,6 +452,10 @@ if (BOT_TOKEN) {
         );
         await client.query("COMMIT");
         walletSteps.delete(String(ctx.from.id));
+        if (state.kind === "deposit") {
+          try { await notifyAdminDeposit(req.rows[0].id); }
+          catch (sendError) { console.error("Could not notify admin about Telegram deposit:",sendError.message); }
+        }
         return ctx.reply("✅ " + state.kind.toUpperCase() + " request submitted.\nRequest ID: #" + req.rows[0].id + "\nAmount: " + (state.amount/100).toFixed(2) + " ETB\nStatus: Pending admin review.\n\n" + (state.kind === "deposit" ? "Your Wallet will be credited only after payment is verified." : "The amount is held until your withdrawal is reviewed."));
       } catch(error) {
         await client.query("ROLLBACK");
