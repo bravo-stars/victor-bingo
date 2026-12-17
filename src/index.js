@@ -20,7 +20,7 @@ app.get("/health", (req,res) => res.json({ok:true,service:"victor-bingo"}));
 app.get("/api/config", (req,res) => res.json({
   ticketPriceCents:1000,
   paymentName:process.env.PAYMENT_ACCOUNT_NAME || "Samuel Adino",
-  telebirrNumber:"0945723383",
+  telebirrNumber:"0905061445",
   botUrl:process.env.BOT_USERNAME ? "https://t.me/" + process.env.BOT_USERNAME.replace(/^@/,"") : null
 }));
 
@@ -286,8 +286,8 @@ if (BOT_TOKEN) {
       return ctx.reply("Enter the Telebirr phone number where you want to receive the money:");
     }
     const paymentNumber = state.method === "telebirr"
-      ? ("0945723383")
-      : ("0945723383");
+      ? ("0905061445")
+      : ("0905061445");
     return ctx.reply("💳 DEPOSIT · " + state.method.toUpperCase() +
       "\nAccount name: " + (process.env.PAYMENT_ACCOUNT_NAME || "Samuel Adino") +
       "\nPayment number: " + paymentNumber +
