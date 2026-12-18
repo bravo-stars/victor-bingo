@@ -161,11 +161,8 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
         );
         if (duplicateProof.rows[0]) throw new Error("DUPLICATE_PAYMENT_PROOF");
       }
-      const pending = await client.query(
-        "SELECT id FROM payment_requests WHERE user_id=$1 AND kind='deposit' AND status='pending' LIMIT 1",
-        [req.victorUser.id]
-      );
-      if (pending.rows[0]) throw new Error("PENDING_DEPOSIT_EXISTS");
+      // Multiple pending deposit requests are allowed when each uses new payment proof.
+      // Reuse of any previously submitted reference or screenshot remains blocked above.
     }
     if (kind === "withdrawal") {
       const wallet = await client.query("SELECT wallet_cents FROM users WHERE id=$1 FOR UPDATE",[req.victorUser.id]);
