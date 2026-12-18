@@ -627,9 +627,8 @@ input,select,textarea{font-size:13px}.modal{padding:12px}.modal-content{max-widt
   <h2>💳 Deposit method</h2>
   <section class="deposit-method-picker" id="depositMethodPicker">
    <div class="deposit-method-name"><span>📱</span><div><strong>Telebirr only</strong><small>One secure deposit method</small></div></div>
-   <button type="button" id="chooseTelebirr" class="choose-telebirr">Choose Telebirr to continue</button>
   </section>
-  <div id="depositPaymentSteps" class="hidden">
+  <div id="depositPaymentSteps">
   <section class="wallet-step"><h3>① Send money by Telebirr to</h3><div class="account-number"><strong>0905061445</strong><button type="button" id="copyTelebirr">COPY</button></div></section>
   <section class="wallet-step"><h3>② Confirm your payment</h3>
    <label>Amount sent (ETB)</label><input id="depositAmount" type="number" min="20" placeholder="Minimum 20" />
@@ -1109,7 +1108,6 @@ async function loadDepositRequestStatus(){
  }catch(e){$("depositFeedback").textContent=e.message;}
 }
 document.getElementById("openDeposit").addEventListener("click",()=>{walletModal("depositModal");loadDepositRequestStatus();});
-document.getElementById("chooseTelebirr").addEventListener("click",()=>{document.getElementById("depositMethodPicker").classList.add("hidden");document.getElementById("depositPaymentSteps").classList.remove("hidden");});
 document.getElementById("openWithdraw").addEventListener("click",()=>{walletModal("withdrawModal");$("withdrawBalance").textContent=currentBalanceText;});
 document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeWalletModal(b.dataset.close)));
 document.querySelectorAll(".wallet-modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)closeWalletModal(m.id);}));
