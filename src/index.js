@@ -351,7 +351,7 @@ if (BOT_TOKEN) {
     {command:"start",description:"Start Victor Bingo"},
     {command:"play",description:"Open Bingo Game"},
     {command:"balance",description:"Check Wallet Balance"},
-    {command:"deposit",description:"Deposit Funds"},
+    {command:"deposit",description:"Deposit via Telebirr"},
     {command:"withdraw",description:"Withdraw Funds"},
     {command:"history",description:"Transaction History"},
     {command:"help",description:"How to Play"}
