@@ -557,7 +557,61 @@ body{padding:6px 6px 0}.wrap{max-width:740px}.stats{gap:4px}
 input,select,textarea{font-size:13px}.modal{padding:12px}.modal-content{max-width:360px;padding:18px;border-radius:16px}.trophy{font-size:42px}.winner-name{font-size:22px;margin:10px 0}.prize{font-size:24px}
 @media(max-width:480px){body{padding:5px 5px 0}.panel{padding:8px}#cardSelection{gap:4px;min-height:220px;max-height:calc(100dvh - 390px)}.card-choice{padding:7px 0;font-size:11px}.slots>div{height:94px}.wallet-actions button{padding:10px 6px;font-size:12px}}
 
-.round-closed-inline{min-height:clamp(420px,68vh,760px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px 10px;color:#f8fafc}.round-closed-hourglass{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#172338;box-shadow:0 8px 24px #0005;font-size:66px;margin-bottom:54px}.round-closed-inline h2{margin:0 0 24px;color:#facc15;font-size:clamp(16px,4vw,21px);font-style:italic;font-weight:900;letter-spacing:2px}.round-closed-inline p{margin:0;color:#e2e8f0;font-size:clamp(12px,3vw,16px);font-weight:800;line-height:1.8;letter-spacing:1.8px;text-transform:uppercase}#game .panel.round-closed-active{background:#172338;border:1px solid #475569;box-shadow:0 6px 18px #0003}@media(max-width:480px){.round-closed-inline{min-height:clamp(390px,65vh,650px);padding:12px 5px}.round-closed-hourglass{width:112px;height:112px;font-size:56px;margin-bottom:48px}.round-closed-inline h2{letter-spacing:1.5px;margin-bottom:20px}.round-closed-inline p{letter-spacing:1.2px}}</style>
+.round-closed-inline{min-height:clamp(420px,68vh,760px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:20px 10px;color:#f8fafc}.round-closed-hourglass{width:132px;height:132px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#172338;box-shadow:0 8px 24px #0005;font-size:66px;margin-bottom:54px}.round-closed-inline h2{margin:0 0 24px;color:#facc15;font-size:clamp(16px,4vw,21px);font-style:italic;font-weight:900;letter-spacing:2px}.round-closed-inline p{margin:0;color:#e2e8f0;font-size:clamp(12px,3vw,16px);font-weight:800;line-height:1.8;letter-spacing:1.8px;text-transform:uppercase}#game .panel.round-closed-active{background:#172338;border:1px solid #475569;box-shadow:0 6px 18px #0003}@media(max-width:480px){.round-closed-inline{min-height:clamp(390px,65vh,650px);padding:12px 5px}.round-closed-hourglass{width:112px;height:112px;font-size:56px;margin-bottom:48px}.round-closed-inline h2{letter-spacing:1.5px;margin-bottom:20px}.round-closed-inline p{letter-spacing:1.2px}}
+/* Victor Bingo: full international B-I-N-G-O color palette. Visual-only update; layout and game logic unchanged. */
+:root{
+ --ink:#f8fafc;--muted:#b8c5d9;--line:#3b4c68;--paper:#101a2b;--white:#1b2940;
+ --blue:#2563eb;--green:#16a34a;--yellow:#facc15;
+ --bingo-blue:#2563eb;--bingo-pink:#ec4899;--bingo-green:#16a34a;--bingo-orange:#f97316;--bingo-red:#dc2626;
+}
+body{background:radial-gradient(ellipse at top,#1e3150 0%,#101a2b 52%,#0a1220 100%);color:#f8fafc}
+.stat:first-child{background:var(--bingo-blue);border-color:#60a5fa}
+.stat:first-child small,.stat:first-child strong{color:#fff}
+#topStats .stat:nth-child(2){background:#9d174d;border-color:#ec4899}
+#topStats .stat:nth-child(2) small,#topStats .stat:nth-child(2) strong{color:#fff}
+#topStats .stat:nth-child(3){background:#c2410c;border-color:#fb923c}
+#topStats .stat:nth-child(3) small,#topStats .stat:nth-child(3) strong{color:#fff}
+.stat.balance{background:#14532d;border-color:#22c55e}
+.panel,#game .panel{background:#182943;border-color:#3b5273}
+#game .panel:first-child{background:linear-gradient(110deg,#172554,#172338 55%,#3b1d42);border-bottom:2px solid #52698d}
+.panel h2{color:#bfdbfe}
+.primary{background:linear-gradient(100deg,#2563eb,#7c3aed);color:#fff}
+.secondary{background:#344b6d;color:#fff}
+.card-choice.selected{background:#facc15;color:#302300;border-color:#fde047}
+.card-choice.sold{background:#dc2626;color:#fff;border-color:#f87171}
+.card-choice.owned{background:#16a34a;color:#fff;border-color:#4ade80}
+.ball.head{background:var(--bingo-blue);color:#fff}
+.ball.head:nth-child(2){background:var(--bingo-pink);color:#fff}
+.ball.head:nth-child(3){background:var(--bingo-green);color:#fff}
+.ball.head:nth-child(4){background:var(--bingo-orange);color:#fff}
+.ball.head:nth-child(5){background:var(--bingo-red);color:#fff}
+.ball.called:nth-child(5n+6){background:#1d4ed8;color:#fff;border-color:#60a5fa}
+.ball.called:nth-child(5n+7){background:#be185d;color:#fff;border-color:#f9a8d4}
+.ball.called:nth-child(5n+8){background:#15803d;color:#fff;border-color:#86efac}
+.ball.called:nth-child(5n+9){background:#c2410c;color:#fff;border-color:#fdba74}
+.ball.called:nth-child(5n+10){background:#b91c1c;color:#fff;border-color:#fca5a5}
+.ball.latest{outline:3px solid #fff;box-shadow:0 0 0 4px #facc1580;transform:scale(1.06);z-index:2}
+.ticket h3,.ticket-footer{background:linear-gradient(100deg,#1d4ed8,#7c3aed);color:#fff}
+.letter-B{background:#2563eb}
+.letter-I{background:#ec4899}
+.letter-N{background:#16a34a;color:#fff!important}
+.letter-G{background:#f97316}
+.letter-O{background:#dc2626}
+.ticket .cell.hit,.cell.manual-hit{background:#16a34a!important;color:#fff!important;border-color:#4ade80!important}
+.ticket .cell.free{background:#2563eb;color:#fff}
+.winning-patterns{background:#111d31;border-color:#52698d}
+.pattern-cell.win{background:#16a34a}
+.latest-ball-bubble{background:linear-gradient(145deg,#2563eb,#7c3aed);border-color:#fff;box-shadow:0 0 0 3px #facc1580,0 5px 14px #0008}
+.modal-content{border-color:#facc15;box-shadow:0 0 0 2px #2563eb55,0 18px 60px #0008}
+.winner-name{color:#60a5fa}
+.prize{color:#4ade80}
+.progress-bar{background:linear-gradient(90deg,#2563eb,#ec4899,#f97316)}
+.wallet-actions button,.wallet-submit{background:#16a34a;color:#fff}
+.wallet-actions button+button,.withdraw-submit{background:#f97316;color:#fff}
+.deposit-method-name>span{border:2px solid #22c55e}
+.auto-marking-control{border-color:#52698d;background:#15243b}
+
+</style>
 </head>
 <body>
 <div class="wrap">
