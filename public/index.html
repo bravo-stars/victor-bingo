@@ -855,13 +855,24 @@ function renderBalls(s){
   b.textContent=n;box.appendChild(b);
  }
 }
-function hasMarkedWinningPattern(card, marks){
+function hasMarkedWinningPattern(card, marks, lastBall){
+ if(lastBall==null||!marks.has(Number(lastBall)))return false;
  const hit=(r,c)=>Number(card[r][c])===0||marks.has(Number(card[r][c]));
- for(let r=0;r<5;r++)if([0,1,2,3,4].every(c=>hit(r,c)))return true;
- for(let c=0;c<5;c++)if([0,1,2,3,4].every(r=>hit(r,c)))return true;
- if([0,1,2,3,4].every(i=>hit(i,i)))return true;
- if([0,1,2,3,4].every(i=>hit(i,4-i)))return true;
- return hit(0,0)&&hit(0,4)&&hit(4,0)&&hit(4,4);
+ const includesLast=cells=>cells.some(([r,c])=>Number(card[r][c])===Number(lastBall));
+ for(let r=0;r<5;r++){
+  const cells=[0,1,2,3,4].map(c=>[r,c]);
+  if(cells.every(([row,col])=>hit(row,col))&&includesLast(cells))return true;
+ }
+ for(let c=0;c<5;c++){
+  const cells=[0,1,2,3,4].map(r=>[r,c]);
+  if(cells.every(([row,col])=>hit(row,col))&&includesLast(cells))return true;
+ }
+ const diagonalA=[0,1,2,3,4].map(i=>[i,i]);
+ if(diagonalA.every(([r,c])=>hit(r,c))&&includesLast(diagonalA))return true;
+ const diagonalB=[0,1,2,3,4].map(i=>[i,4-i]);
+ if(diagonalB.every(([r,c])=>hit(r,c))&&includesLast(diagonalB))return true;
+ const corners=[[0,0],[0,4],[4,0],[4,4]];
+ return corners.every(([r,c])=>hit(r,c))&&includesLast(corners);
 }
 function updateBingoButton(button){button.style.display="";button.removeAttribute("aria-hidden");button.tabIndex=0;}
 function renderTickets(s){
@@ -914,7 +925,7 @@ function renderTickets(s){
   bingoText.addEventListener("keydown",event=>{if(event.key==="Enter"||event.key===" "){event.preventDefault();claimBingoFromCard(bingoText,ticket.id,marks);}});
   updateBingoButton(bingoText);
   wrap.append(title,grid,footer);box.appendChild(wrap);
-  if(autoMarkingEnabled&&hasMarkedWinningPattern(ticket.card,marks)&&!autoClaimedTickets.has(String(ticket.id))){
+  if(autoMarkingEnabled&&hasMarkedWinningPattern(ticket.card,marks,s.latestBall)&&!autoClaimedTickets.has(String(ticket.id))){
    autoClaimedTickets.add(String(ticket.id));
    claimBingoFromCard(bingoText,ticket.id,marks,true);
   }
