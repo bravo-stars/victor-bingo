@@ -225,10 +225,8 @@ app.post("/api/payments", requireTelegramUser, async (req,res) => {
     await client.query("ROLLBACK");
     const duplicateReference = error.message==="DUPLICATE_PAYMENT_REFERENCE" || (error.code==="23505" && error.constraint==="payment_requests_deposit_reference_unique");
     const duplicateProof = error.message==="DUPLICATE_PAYMENT_PROOF" || (error.code==="23505" && error.constraint==="payment_requests_deposit_proof_unique");
-    res.status(400).json({error:duplicateReference
-      ?"❌ This Transaction ID has already been used. Please enter a new Transaction ID."
-      :duplicateProof
-      ?"❌ This payment screenshot has already been used. Please upload a new payment screenshot."
+    res.status(400).json({error:duplicateReference || duplicateProof
+      ?"❌ This Transaction ID or payment screenshot has already been used. Please submit a new payment with a new Transaction ID and screenshot."
       :error.message==="INSUFFICIENT_BALANCE"?"Insufficient Wallet balance."
       :error.message==="PENDING_DEPOSIT_EXISTS"?"You already have a deposit request waiting for admin review. Please wait for the result before sending another screenshot or reference number."
       :"Could not create payment request."});
