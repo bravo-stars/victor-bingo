@@ -1096,16 +1096,8 @@ async function loadDepositRequestStatus(){
  const fields=["depositAmount","depositReference","depositScreenshot","sendDeposit"];
  fields.forEach(id=>$(id).disabled=false);
  $("sendDeposit").dataset.pending="false";
- $("depositFeedback").textContent="";
- try{
-  const d=await api("/api/payments/pending-deposit");
-  if(d.pending){
-   $("depositPaymentSteps").classList.remove("hidden");
-   fields.forEach(id=>$(id).disabled=true);
-   $("sendDeposit").dataset.pending="true";
-   $("depositFeedback").textContent="Deposit request #"+d.pending.id+" is already submitted and waiting for admin review. Please do not send another screenshot or reference number.";
-  }
- }catch(e){$("depositFeedback").textContent=e.message;}
+ $("depositPaymentSteps").classList.remove("hidden");
+ $("depositFeedback").textContent="You may submit another deposit while a request is pending. Use a new Transaction ID or a new payment screenshot; previously submitted details cannot be reused.";
 }
 document.getElementById("openDeposit").addEventListener("click",()=>{walletModal("depositModal");loadDepositRequestStatus();});
 document.getElementById("openWithdraw").addEventListener("click",()=>{walletModal("withdrawModal");$("withdrawBalance").textContent=currentBalanceText;});
@@ -1119,9 +1111,9 @@ $("depositScreenshot").addEventListener("change",()=>{$("depositScreenshotName")
  if(!Number.isFinite(amount)||amount<20){$("depositFeedback").textContent="Minimum deposit is 20 ETB.";return;}
  if(!reference&&!proof){$("depositFeedback").textContent="Enter a Transaction ID or upload a payment screenshot.";return;} if(proof&&proof.size>7*1024*1024){$("depositFeedback").textContent="Screenshot must be smaller than 7 MB.";return;}
  $("sendDeposit").disabled=true;
- try{let proofData=null;if(proof){proofData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read screenshot."));reader.readAsDataURL(proof);});}const d=await api("/api/payments",{method:"POST",body:JSON.stringify({kind:"deposit",method:"telebirr",amount,senderReference:reference,proofData})});$("depositFeedback").textContent="Deposit request #"+d.requestId+" sent. Waiting for admin verification. You cannot submit another screenshot or reference number until this request is reviewed.";["depositAmount","depositReference","depositScreenshot","sendDeposit"].forEach(id=>$(id).disabled=true);$("sendDeposit").dataset.pending="true";$("depositAmount").value="";$("depositReference").value="";$("depositScreenshot").value="";$("depositScreenshotName").textContent="No screenshot selected";}
- catch(e){$("depositFeedback").textContent=e.message;if(e.message.toLowerCase().includes("already have a deposit request"))await loadDepositRequestStatus();}
- finally{if($("sendDeposit").dataset.pending!=="true")$("sendDeposit").disabled=false;}
+ try{let proofData=null;if(proof){proofData=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=()=>reject(new Error("Could not read screenshot."));reader.readAsDataURL(proof);});}const d=await api("/api/payments",{method:"POST",body:JSON.stringify({kind:"deposit",method:"telebirr",amount,senderReference:reference,proofData})});$("depositFeedback").textContent="Deposit request #"+d.requestId+" sent. Waiting for admin verification. You may submit another deposit using a new Transaction ID or a new payment screenshot.";$("depositAmount").value="";$("depositReference").value="";$("depositScreenshot").value="";$("depositScreenshotName").textContent="No screenshot selected";}
+ catch(e){$("depositFeedback").textContent=e.message;if(e.message.toLowerCase().includes("already been used"))$("depositFeedback").textContent=e.message;}
+ finally{$("sendDeposit").disabled=false;}
 });
 $("sendWithdraw").addEventListener("click",async()=>{
  const amount=Number($("withdrawAmount").value),payoutAccount=$("withdrawPhone").value.trim();
