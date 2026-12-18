@@ -274,6 +274,37 @@ async function reviewPayment(requestId, action, adminId) {
   finally { client.release(); }
 }
 
+async function getTelegramPhotoSha256(fileId) {
+  if (!bot || !BOT_TOKEN) throw new Error("Telegram photo verification is unavailable.");
+  const file = await bot.api.getFile(fileId);
+  if (!file.file_path) throw new Error("Could not retrieve the payment screenshot.");
+  const response = await fetch("https://api.telegram.org/file/bot" + BOT_TOKEN + "/" + file.file_path);
+  if (!response.ok) throw new Error("Could not download the payment screenshot for verification.");
+  const bytes = Buffer.from(await response.arrayBuffer());
+  return crypto.createHash("sha256").update(bytes).digest("hex");
+}
+
+async function lockAndCheckDepositProof(client, senderReference, proofSha256) {
+  const reference = String(senderReference || "").trim().toLowerCase().slice(0,120);
+  if (reference) {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",["victor-deposit-ref:" + reference]);
+    const duplicateReference = await client.query(
+      "SELECT id FROM payment_requests WHERE kind='deposit' AND lower(btrim(sender_reference))=$1 LIMIT 1",
+      [reference]
+    );
+    if (duplicateReference.rows[0]) throw new Error("DUPLICATE_PAYMENT_REFERENCE");
+  }
+  if (proofSha256) {
+    await client.query("SELECT pg_advisory_xact_lock(hashtext($1))",["victor-deposit-proof:" + proofSha256]);
+    const duplicateProof = await client.query(
+      "SELECT id FROM payment_requests WHERE kind='deposit' AND proof_sha256=$1 LIMIT 1",
+      [proofSha256]
+    );
+    if (duplicateProof.rows[0]) throw new Error("DUPLICATE_PAYMENT_PROOF");
+  }
+  return reference || null;
+}
+
 async function notifyAdminDeposit(requestId, options = {}) {
   if (!bot || !ADMIN_ID) throw new Error("Admin Telegram notification is not configured.");
   const result = await pool.query(
@@ -454,14 +485,16 @@ B  I  N  G  O
     const photos = ctx.message.photo || [];
     const proofFileId = photos.length ? photos[photos.length - 1].file_id : null;
     if (!proofFileId) return ctx.reply("I could not read that image. Please send the screenshot again.");
+    const proofSha256 = await getTelegramPhotoSha256(proofFileId);
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
       const user = await client.query("SELECT id FROM users WHERE telegram_id=$1 FOR UPDATE",[String(ctx.from.id)]);
       if (!user.rows[0]) throw new Error("Open the game with /start first so your player account is created.");
+      const senderReference = await lockAndCheckDepositProof(client,ctx.message.caption,proofSha256);
       const req = await client.query(
-        "INSERT INTO payment_requests(user_id,kind,method,amount_cents,sender_reference,proof_file_id) VALUES($1,'deposit',$2,$3,$4,$5) RETURNING id",
-        [user.rows[0].id,state.method,state.amount,ctx.message.caption ? String(ctx.message.caption).slice(0,120) : null,proofFileId]
+        "INSERT INTO payment_requests(user_id,kind,method,amount_cents,sender_reference,proof_file_id,proof_sha256) VALUES($1,'deposit',$2,$3,$4,$5,$6) RETURNING id",
+        [user.rows[0].id,state.method,state.amount,senderReference,proofFileId,proofSha256]
       );
       await client.query("COMMIT");
       walletSteps.delete(String(ctx.from.id));
@@ -471,6 +504,9 @@ B  I  N  G  O
         "\nAmount: " + (state.amount/100).toFixed(2) + " ETB\nStatus: Pending admin review.\n\nYour screenshot has been sent for verification. Your Wallet will be credited only after admin approval.");
     } catch(error) {
       await client.query("ROLLBACK");
+      if (error.message === "DUPLICATE_PAYMENT_REFERENCE" || error.message === "DUPLICATE_PAYMENT_PROOF" || error.code === "23505") {
+        return ctx.reply("❌ This Transaction ID or payment screenshot has already been used. Please submit a new payment with a new Transaction ID or screenshot.");
+      }
       walletSteps.delete(String(ctx.from.id));
       return ctx.reply("❌ " + error.message);
     } finally { client.release(); }
@@ -493,7 +529,7 @@ B  I  N  G  O
       state.amount = Math.round(amount * 100);
       if (state.kind === "deposit") {
         state.step = "reference";
-        return ctx.reply("Send the payment transaction/reference number, upload a payment screenshot, or type SKIP:");
+        return ctx.reply("Send your Telebirr Transaction ID, or upload your payment screenshot. Each Transaction ID or screenshot can be used only once.");
       }
       state.step = "method";
       return ctx.reply("Choose payment method:",{reply_markup:paymentMethodMenu()});
@@ -543,7 +579,10 @@ B  I  N  G  O
       return ctx.reply("Send the payment transaction/reference number, upload a payment screenshot, or type SKIP:");
     }
     if (state.step === "reference") {
-      state.reference = value.toUpperCase() === "SKIP" ? null : value.slice(0,120);
+      if (state.kind === "deposit" && value.toUpperCase() === "SKIP") {
+        return ctx.reply("A Transaction ID or payment screenshot is required. Please send one to continue.");
+      }
+      state.reference = value.slice(0,120);
       const client = await pool.connect();
       try {
         await client.query("BEGIN");
@@ -551,9 +590,12 @@ B  I  N  G  O
         if (!user.rows[0]) throw new Error("Open the game with /start first so your player account is created.");
         if (state.kind === "withdrawal" && Number(user.rows[0].wallet_cents) < state.amount) throw new Error("Insufficient Wallet balance.");
         if (state.kind === "withdrawal") await client.query("UPDATE users SET wallet_cents=wallet_cents-$1 WHERE id=$2",[state.amount,user.rows[0].id]);
+        const normalizedReference = state.kind === "deposit"
+          ? await lockAndCheckDepositProof(client,state.reference,null)
+          : state.reference;
         const req = await client.query(
           "INSERT INTO payment_requests(user_id,kind,method,amount_cents,payout_account,sender_reference) VALUES($1,$2,$3,$4,$5,$6) RETURNING id",
-          [user.rows[0].id,state.kind,state.method,state.amount,state.payoutAccount || null,state.reference]
+          [user.rows[0].id,state.kind,state.method,state.amount,state.payoutAccount || null,normalizedReference]
         );
         if (state.kind === "withdrawal") await client.query(
           "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'withdrawal_hold',$2,$3,$4)",
@@ -568,6 +610,9 @@ B  I  N  G  O
         return ctx.reply("✅ " + state.kind.toUpperCase() + " request submitted.\nRequest ID: #" + req.rows[0].id + "\nAmount: " + (state.amount/100).toFixed(2) + " ETB\nStatus: Pending admin review.\n\n" + (state.kind === "deposit" ? "Your Wallet will be credited only after payment is verified." : "The amount is held until your withdrawal is reviewed."));
       } catch(error) {
         await client.query("ROLLBACK");
+        if (error.message === "DUPLICATE_PAYMENT_REFERENCE" || error.message === "DUPLICATE_PAYMENT_PROOF" || error.code === "23505") {
+          return ctx.reply("❌ This Transaction ID has already been used. Please enter a new Transaction ID or upload a new payment screenshot.");
+        }
         walletSteps.delete(String(ctx.from.id));
         return ctx.reply("❌ " + error.message);
       } finally { client.release(); }
