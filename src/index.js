@@ -485,7 +485,13 @@ B  I  N  G  O
     const photos = ctx.message.photo || [];
     const proofFileId = photos.length ? photos[photos.length - 1].file_id : null;
     if (!proofFileId) return ctx.reply("I could not read that image. Please send the screenshot again.");
-    const proofSha256 = await getTelegramPhotoSha256(proofFileId);
+    let proofSha256;
+    try {
+      proofSha256 = await getTelegramPhotoSha256(proofFileId);
+    } catch (error) {
+      console.error("Telegram deposit screenshot verification failed:",error.message);
+      return ctx.reply("❌ I could not verify this screenshot. Please send the payment screenshot again.");
+    }
     const client = await pool.connect();
     try {
       await client.query("BEGIN");
