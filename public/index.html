@@ -1082,7 +1082,17 @@ async function claimBingoFromCard(button,ticketId,marks,automatic=false){
   setMessage(e.message);
  }finally{button.dataset.checking="false";button.textContent="BINGO!";}
 }
-function walletModal(id){$(id).classList.add("show");}
+let depositReturnScrollY=0;
+function walletModal(id){
+ if(id==="depositModal")depositReturnScrollY=window.scrollY||window.pageYOffset||0;
+ $(id).classList.add("show");
+}
+function closeWalletModal(id){
+ $(id).classList.remove("show");
+ if(id==="depositModal"){
+  requestAnimationFrame(()=>window.scrollTo(0,depositReturnScrollY));
+ }
+}
 async function loadDepositRequestStatus(){
  const fields=["depositAmount","depositReference","depositScreenshot","sendDeposit"];
  fields.forEach(id=>$(id).disabled=false);
@@ -1101,8 +1111,8 @@ async function loadDepositRequestStatus(){
 document.getElementById("openDeposit").addEventListener("click",()=>{walletModal("depositModal");loadDepositRequestStatus();});
 document.getElementById("chooseTelebirr").addEventListener("click",()=>{document.getElementById("depositMethodPicker").classList.add("hidden");document.getElementById("depositPaymentSteps").classList.remove("hidden");});
 document.getElementById("openWithdraw").addEventListener("click",()=>{walletModal("withdrawModal");$("withdrawBalance").textContent=currentBalanceText;});
-document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>$(b.dataset.close).classList.remove("show")));
-document.querySelectorAll(".wallet-modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)m.classList.remove("show");}));
+document.querySelectorAll("[data-close]").forEach(b=>b.addEventListener("click",()=>closeWalletModal(b.dataset.close)));
+document.querySelectorAll(".wallet-modal").forEach(m=>m.addEventListener("click",e=>{if(e.target===m)closeWalletModal(m.id);}));
 $("copyTelebirr").addEventListener("click",async()=>{try{await navigator.clipboard.writeText("0905061445");$("copyTelebirr").textContent="COPIED";}catch(e){$("depositFeedback").textContent="Telebirr number: 0905061445";}});
 $("depositScreenshot").addEventListener("change",()=>{$("depositScreenshotName").textContent=$("depositScreenshot").files[0]?.name||"No screenshot selected";});
  $("sendDeposit").addEventListener("click",async()=>{
