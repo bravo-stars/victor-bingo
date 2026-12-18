@@ -44,18 +44,25 @@ function makeCard(seed) {
   return card;
 }
 
-function winningPattern(card, called, marked = called) {
+function winningPattern(card, called, marked = called, requiredLastBall = null) {
   // A cell is valid only when it is both player-marked and actually drawn.
   const hit = (r, c) => card[r][c] === 0 || (marked.has(Number(card[r][c])) && called.has(Number(card[r][c])));
+  const includesLastBall = cells => requiredLastBall == null ||
+    (marked.has(Number(requiredLastBall)) && cells.some(([r, c]) => Number(card[r][c]) === Number(requiredLastBall)));
   for (let r = 0; r < 5; r++) {
-    if ([0, 1, 2, 3, 4].every(c => hit(r, c))) return "horizontal";
+    const cells = [0, 1, 2, 3, 4].map(c => [r, c]);
+    if (cells.every(([row, col]) => hit(row, col)) && includesLastBall(cells)) return "horizontal";
   }
   for (let c = 0; c < 5; c++) {
-    if ([0, 1, 2, 3, 4].every(r => hit(r, c))) return "vertical";
+    const cells = [0, 1, 2, 3, 4].map(r => [r, c]);
+    if (cells.every(([row, col]) => hit(row, col)) && includesLastBall(cells)) return "vertical";
   }
-  if ([0, 1, 2, 3, 4].every(i => hit(i, i))) return "diagonal";
-  if ([0, 1, 2, 3, 4].every(i => hit(i, 4 - i))) return "diagonal";
-  if (hit(0, 0) && hit(0, 4) && hit(4, 0) && hit(4, 4)) return "corners";
+  const diagonalA = [0, 1, 2, 3, 4].map(i => [i, i]);
+  if (diagonalA.every(([r, c]) => hit(r, c)) && includesLastBall(diagonalA)) return "diagonal";
+  const diagonalB = [0, 1, 2, 3, 4].map(i => [i, 4 - i]);
+  if (diagonalB.every(([r, c]) => hit(r, c)) && includesLastBall(diagonalB)) return "diagonal";
+  const corners = [[0, 0], [0, 4], [4, 0], [4, 4]];
+  if (corners.every(([r, c]) => hit(r, c)) && includesLastBall(corners)) return "corners";
   return null;
 }
 
@@ -180,7 +187,8 @@ async function claimBingo(telegramId, requestedTicketId, requestedMarkedNumbers)
     const ticket = ticketResult.rows[0];
     if (!ticket) throw new Error("TICKET_NOT_FOUND");
 
-    const pattern = winningPattern(ticket.card,called,marked);
+    const lastBall = called.size ? ballsResult.rows[ballsResult.rows.length - 1].number : null;
+    const pattern = winningPattern(ticket.card,called,marked,lastBall);
     if (!pattern) throw new Error("NOT_WINNER");
 
     const soldResult = await client.query(
