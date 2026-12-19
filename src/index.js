@@ -631,10 +631,24 @@ B  I  N  G  O
       .text("💸 Withdrawal", "wallet:withdrawal").row()
       .text("📜 Transaction history", "wallet:history").row()
       .text("📖 Instruction", "instruction").row()
+      .text("👥 Invite Friends / ጓደኞችን ጋብዝ", "invite_friends").row()
       .text("📞 Victorbingo Support / የድጋፍ አገልግሎት", "support").row()
       .text("📝 Register", "register");
     return ctx.reply("🎉 Welcome to Victor Bingo!\n\nCartela: 10 ETB\nSelect an option from the menu below:",{reply_markup:keyboard});
   };
+  bot.callbackQuery("invite_friends", async ctx => {
+    await ctx.answerCallbackQuery();
+    const inviteLink = "https://t.me/victorbingo1bot?start=invite_" + ctx.from.id;
+    const shareText = "🎉 Join me on Victor Bingo! Play Bingo and enjoy the game.";
+    const shareUrl = "https://t.me/share/url?url=" + encodeURIComponent(inviteLink) + "&text=" + encodeURIComponent(shareText);
+    return ctx.reply(
+      "👥 Invite Friends / ጓደኞችን ጋብዝ\\n\\n" +
+      "Invite your friends to join Victor Bingo using your personal invite link:\\n" + inviteLink + "\\n\\n" +
+      "Share the link with your friends on Telegram!\\n\\n" +
+      "ጓደኞችዎን ወደ Victor Bingo በግብዣ ሊንክዎ ይጋብዙ።",
+      {reply_markup:new InlineKeyboard().url("📤 Share Invite Link",shareUrl).row().url("🎮 Open Victor Bingo","https://t.me/victorbingo1bot")}
+    );
+  });
   bot.callbackQuery("support", async ctx => {
     await ctx.answerCallbackQuery();
     return ctx.reply(
