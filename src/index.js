@@ -631,9 +631,19 @@ B  I  N  G  O
       .text("💸 Withdrawal", "wallet:withdrawal").row()
       .text("📜 Transaction history", "wallet:history").row()
       .text("📖 Instruction", "instruction").row()
+      .text("📞 Zewudbingo Support / የድጋፍ አገልግሎት", "support").row()
       .text("📝 Register", "register");
     return ctx.reply("🎉 Welcome to Victor Bingo!\n\nCartela: 10 ETB\nSelect an option from the menu below:",{reply_markup:keyboard});
   };
+  bot.callbackQuery("support", async ctx => {
+    await ctx.answerCallbackQuery();
+    return ctx.reply(
+      "📞 Zewudbingo Support / የድጋፍ አገልግሎት\\n\\n" +
+      "For account, deposit, withdrawal, or game help, contact our support team: @ZewudBingoOfficiaSupport\\n\\n" +
+      "ለሂሳብ፣ ተቀማጭ፣ የገንዘብ ማውጣት ወይም የጨዋታ እርዳታ የድጋፍ ቡድናችንን ያነጋግሩ።",
+      {reply_markup:new InlineKeyboard().url("📞 Contact Support","https://t.me/ZewudBingoOfficiaSupport")}
+    );
+  });
   bot.command("start", async ctx => {
     await pool.query(
       "INSERT INTO users(telegram_id,first_name,username) VALUES($1,$2,$3) ON CONFLICT(telegram_id) DO UPDATE SET first_name=EXCLUDED.first_name,username=EXCLUDED.username",
