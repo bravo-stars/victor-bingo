@@ -639,9 +639,9 @@ B  I  N  G  O
     await ctx.answerCallbackQuery();
     return ctx.reply(
       "📞 Zewudbingo Support / የድጋፍ አገልግሎት\\n\\n" +
-      "For account, deposit, withdrawal, or game help, contact our support team: @ZewudBingoOfficiaSupport\\n\\n" +
+      "For account, deposit, withdrawal, or game help, contact our support team: @VictorbingoOfficialSupport\\n\\n" +
       "ለሂሳብ፣ ተቀማጭ፣ የገንዘብ ማውጣት ወይም የጨዋታ እርዳታ የድጋፍ ቡድናችንን ያነጋግሩ።",
-      {reply_markup:new InlineKeyboard().url("📞 Contact Support","https://t.me/ZewudBingoOfficiaSupport")}
+      {reply_markup:new InlineKeyboard().url("📞 Contact Support","https://t.me/VictorbingoOfficialSupport")}
     );
   });
   bot.command("start", async ctx => {
