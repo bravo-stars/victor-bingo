@@ -9,9 +9,11 @@ CREATE TABLE IF NOT EXISTS super_game_rounds (
   winners JSONB NOT NULL DEFAULT '[]'::jsonb,
   prize_pool_cents BIGINT NOT NULL DEFAULT 0,
   house_cents BIGINT NOT NULL DEFAULT 0,
+  carryover_cents BIGINT NOT NULL DEFAULT 0 CHECK (carryover_cents >= 0),
   completed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+ALTER TABLE super_game_rounds ADD COLUMN IF NOT EXISTS carryover_cents BIGINT NOT NULL DEFAULT 0;
 CREATE TABLE IF NOT EXISTS super_round_tickets (
   id BIGSERIAL PRIMARY KEY,
   round_id BIGINT NOT NULL REFERENCES super_game_rounds(id),
