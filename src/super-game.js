@@ -135,7 +135,7 @@ async function settleWinners(client, roundId, latestBall) {
   );
   await client.query(
     "UPDATE super_game_rounds SET status='completed',winners=$2::jsonb,prize_pool_cents=$3,house_cents=$4,completed_at=NOW() WHERE id=$1",
-    [roundId,JSON.stringify(walletWinners),gross,houseShare]
+    [roundId,JSON.stringify(walletWinners),gross+carryover,houseShare]
   );
   return true;
 }
