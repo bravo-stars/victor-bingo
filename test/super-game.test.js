@@ -1,0 +1,43 @@
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const { nextWeekendSlot, isFullZigWinner, calculateSettlement } = require("../src/super-game");
+
+test("Full Zig requires every one of the 24 numbered cells and latest ball", () => {
+  const card = Array.from({length:5},(_,r)=>Array.from({length:5},(_,c)=>r*5+c+1));
+  card[2][2] = 0;
+  const called = new Set(card.flat().filter(n=>n!==0));
+  assert.equal(isFullZigWinner(card,called,24),true);
+  called.delete(24);
+  assert.equal(isFullZigWinner(card,called,24),false);
+  called.add(24);
+  assert.equal(isFullZigWinner(card,called,23),false);
+});
+
+test("80/20 settlement preserves every cent for one winner", () => {
+  assert.deepEqual(calculateSettlement(5000,1),{
+    grossCents:5000,houseShareCents:1000,winnerPoolCents:4000,prizeSharesCents:[4000]
+  });
+});
+
+test("80% prize pool is split equally with deterministic remainder cents", () => {
+  const result=calculateSettlement(10001,3);
+  assert.equal(result.houseShareCents,2000);
+  assert.equal(result.winnerPoolCents,8001);
+  assert.deepEqual(result.prizeSharesCents,[2667,2667,2667]);
+  assert.equal(result.houseShareCents+result.prizeSharesCents.reduce((a,b)=>a+b,0),result.grossCents);
+});
+
+test("rejects invalid payout inputs", () => {
+  assert.throws(()=>calculateSettlement(-1,1),/INVALID_SETTLEMENT/);
+  assert.throws(()=>calculateSettlement(100,0),/INVALID_SETTLEMENT/);
+});
+
+test("next round is scheduled for Saturday 11:30 Ethiopia time", () => {
+  const next=nextWeekendSlot(new Date("2026-12-18T08:29:00.000Z"));
+  assert.equal(next.toISOString(),"2026-12-19T08:30:00.000Z");
+});
+
+test("after Saturday's start time, next round is Sunday 11:30 Ethiopia time", () => {
+  const next=nextWeekendSlot(new Date("2026-12-19T08:31:00.000Z"));
+  assert.equal(next.toISOString(),"2026-12-20T08:30:00.000Z");
+});
