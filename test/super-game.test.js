@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { nextWeekendSlot, isFullZigWinner, calculateSettlement, calculateNoWinnerSettlement } = require("../src/super-game");
+const { nextWeekendSlot, isFullZigWinner, isPurchaseOpen, calculateSettlement, calculateNoWinnerSettlement } = require("../src/super-game");
 
 test("Full Zig requires every one of the 24 numbered cells and latest ball", () => {
   const card = Array.from({length:5},(_,r)=>Array.from({length:5},(_,c)=>r*5+c+1));
@@ -70,4 +70,17 @@ test("no-winner round sends 20% to House and carries 80% into next round", () =>
 test("no-winner carryover rejects invalid amounts", () => {
   assert.throws(() => calculateNoWinnerSettlement(-1), /INVALID_SETTLEMENT/);
   assert.throws(() => calculateNoWinnerSettlement(1.5), /INVALID_SETTLEMENT/);
+});
+
+test("Cartela purchases are open before the scheduled weekend start", () => {
+  const round = {status:"scheduled",scheduled_for:"2026-12-19T08:30:00.000Z"};
+  assert.equal(isPurchaseOpen(round,new Date("2026-12-19T08:29:59.000Z")),true);
+  assert.equal(isPurchaseOpen(round,new Date("2026-12-19T08:30:00.000Z")),false);
+});
+
+test("Cartela purchases remain open only during the 30-second countdown", () => {
+  const round = {status:"waiting",countdown_ends_at:"2026-12-19T08:30:30.000Z"};
+  assert.equal(isPurchaseOpen(round,new Date("2026-12-19T08:30:01.000Z")),true);
+  assert.equal(isPurchaseOpen(round,new Date("2026-12-19T08:30:30.000Z")),false);
+  assert.equal(isPurchaseOpen({status:"drawing"},new Date("2026-12-19T08:30:01.000Z")),false);
 });
