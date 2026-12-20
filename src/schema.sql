@@ -152,3 +152,10 @@ CREATE TABLE IF NOT EXISTS super_bingo_balls (
 );
 CREATE INDEX IF NOT EXISTS super_bingo_tickets_round_idx ON super_bingo_tickets(round_id);
 CREATE INDEX IF NOT EXISTS super_bingo_balls_round_idx ON super_bingo_balls(round_id);
+
+// Defense in depth: permit at most one scheduled round and one live drawing round.
+// A scheduled round may coexist with the current drawing round.
+CREATE UNIQUE INDEX IF NOT EXISTS super_bingo_single_scheduled_round
+  ON super_bingo_rounds (status) WHERE status='scheduled';
+CREATE UNIQUE INDEX IF NOT EXISTS super_bingo_single_drawing_round
+  ON super_bingo_rounds (status) WHERE status='drawing';
