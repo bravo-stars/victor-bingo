@@ -59,7 +59,7 @@ BEGIN
     PERFORM setval(pg_get_serial_sequence('users','id'),
       GREATEST(COALESCE((SELECT MAX(id) FROM users),1),1),true);
   END IF;
-END $;
+END $legacy$;
 
 -- Older wallet_transactions used kind/description and text timestamps.
 ALTER TABLE wallet_transactions ADD COLUMN IF NOT EXISTS type TEXT;
@@ -74,7 +74,7 @@ BEGIN
     EXECUTE 'UPDATE wallet_transactions SET note=COALESCE(note,description)';
   END IF;
   EXECUTE 'UPDATE wallet_transactions SET reference=COALESCE(reference,''legacy-wallet-tx-''||id::text)';
-END $;
+END $legacy$;
 ALTER TABLE wallet_transactions ALTER COLUMN type SET NOT NULL;
 ALTER TABLE wallet_transactions ALTER COLUMN reference SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS wallet_transactions_reference_unique ON wallet_transactions(reference);
@@ -83,7 +83,7 @@ BEGIN
   IF (SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_transactions' AND column_name='created_at')='text' THEN
     ALTER TABLE wallet_transactions ALTER COLUMN created_at TYPE TIMESTAMPTZ USING created_at::timestamptz;
   END IF;
-END $;
+END $legacy$;
 ALTER TABLE wallet_transactions ALTER COLUMN created_at SET DEFAULT NOW();
 
 CREATE TABLE IF NOT EXISTS payment_requests (
