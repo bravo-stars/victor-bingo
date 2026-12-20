@@ -77,12 +77,41 @@ async function drawNextBall(client, roundId) {
     [roundId, number, used.size + 1]
   );
   await client.query("UPDATE super_bingo_rounds SET last_ball_at=NOW() WHERE id=$1", [roundId]);
-  if (used.size + 1 >= 75) {
+  if (used.size + 1 >= 75) await settleFullZigRound(client, roundId);
+}
+
+async function settleFullZigRound(client, roundId) {
+  const ballsResult = await client.query("SELECT number FROM super_bingo_balls WHERE round_id=$1", [roundId]);
+  const called = new Set(ballsResult.rows.map(row => Number(row.number)));
+  const allTickets = await client.query(
+    "SELECT t.id,t.card_number,t.card,u.id AS user_id,u.first_name FROM super_bingo_tickets t JOIN users u ON u.id=t.user_id WHERE t.round_id=$1 ORDER BY t.id FOR UPDATE OF t,u",
+    [roundId]
+  );
+  const isFull = card => card.flat().filter(n => Number(n) !== 0).every(n => called.has(Number(n)));
+  const winners = allTickets.rows.filter(t => isFull(t.card));
+  const sales = await client.query(
+    "SELECT COALESCE(SUM(-w.amount_cents),0)::bigint AS total FROM super_bingo_tickets t JOIN wallet_transactions w ON w.reference='super-ticket-'||t.id WHERE t.round_id=$1",
+    [roundId]
+  );
+  const totalSales = Number(sales.rows[0].total);
+  const prizePool = Math.floor(totalSales * 0.80);
+  const houseCents = totalSales - prizePool;
+  const eachPrize = winners.length ? Math.floor(prizePool / winners.length) : 0;
+  let remainder = winners.length ? prizePool - eachPrize * winners.length : 0;
+  const winnerData = [];
+  for (const w of winners) {
+    const prize = eachPrize + (remainder-- > 0 ? 1 : 0);
+    await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2", [prize, w.user_id]);
     await client.query(
-      "UPDATE super_bingo_rounds SET status='completed',completed_at=NOW(),display_until=NOW()+($2 * INTERVAL '1 second') WHERE id=$1",
-      [roundId, RESULT_SECONDS]
+      "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'super_bingo_prize',$2,$3,$4) ON CONFLICT(reference) DO NOTHING",
+      [w.user_id, prize, "super-round-" + roundId + "-ticket-" + w.id, "Super Bingo Full Zig prize · Cartela #" + w.card_number]
     );
+    winnerData.push({ name: w.first_name || "Player", cardNumber: Number(w.card_number), card: w.card, prizeCents: prize });
   }
+  await client.query(
+    "UPDATE super_bingo_rounds SET status='completed',winners=$2::jsonb,prize_pool_cents=$3,house_cents=$4,completed_at=NOW(),display_until=NOW()+($5 * INTERVAL '1 second') WHERE id=$1",
+    [roundId, JSON.stringify(winnerData), prizePool, houseCents, RESULT_SECONDS]
+  );
 }
 
 async function superBingoTick() {
@@ -122,12 +151,15 @@ async function superBingoTick() {
 }
 
 async function getState(user) {
-  const [roundResult, walletResult] = await Promise.all([
-    pool.query("SELECT * FROM super_bingo_rounds WHERE status IN ('scheduled','drawing','completed') ORDER BY CASE WHEN status='drawing' THEN 0 WHEN status='scheduled' THEN 1 ELSE 2 END,start_at DESC LIMIT 1"),
-    pool.query("SELECT wallet_cents FROM users WHERE id=$1", [user.id])
+  const [roundResult, walletResult, resultResult] = await Promise.all([
+    pool.query("SELECT * FROM super_bingo_rounds WHERE status IN ('scheduled','drawing') ORDER BY CASE WHEN status='drawing' THEN 0 ELSE 1 END,start_at DESC LIMIT 1"),
+    pool.query("SELECT wallet_cents FROM users WHERE id=$1", [user.id]),
+    pool.query("SELECT id,winners,prize_pool_cents,house_cents,completed_at FROM super_bingo_rounds WHERE status='completed' ORDER BY start_at DESC LIMIT 1")
   ]);
+  const last = resultResult.rows[0] || null;
+  const lastResult = last ? { id: Number(last.id), winners: last.winners || [], prizePoolCents: Number(last.prize_pool_cents || 0), houseCents: Number(last.house_cents || 0), completedAt: last.completed_at } : null;
   const round = roundResult.rows[0] || null;
-  if (!round) return { round: null, tickets: [], balls: [], soldCardNumbers: [], balanceCents: Number(walletResult.rows[0]?.wallet_cents || 0) };
+  if (!round) return { round: null, tickets: [], balls: [], soldCardNumbers: [], lastResult, balanceCents: Number(walletResult.rows[0]?.wallet_cents || 0) };
   const [tickets, balls, sold] = await Promise.all([
     pool.query("SELECT id,card_number,card FROM super_bingo_tickets WHERE round_id=$1 AND user_id=$2 ORDER BY id", [round.id, user.id]),
     pool.query("SELECT number FROM super_bingo_balls WHERE round_id=$1 ORDER BY draw_order", [round.id]),
@@ -158,6 +190,7 @@ async function getState(user) {
     tickets: tickets.rows.map(t => ({ id: Number(t.id), cardNumber: Number(t.card_number), card: t.card })),
     balls: called, latestBall: called.length ? called[called.length - 1] : null,
     soldCardNumbers: sold.rows.map(row => Number(row.card_number)),
+    lastResult,
     balanceCents: Number(walletResult.rows[0]?.wallet_cents || 0)
   };
 }
