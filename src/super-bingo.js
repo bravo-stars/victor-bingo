@@ -139,8 +139,10 @@ async function getState(user) {
     ? Math.max(0, Math.ceil((new Date(round.start_at).getTime() - now) / 1000))
     : round.status === "completed" && round.display_until
       ? Math.max(0, Math.ceil((new Date(round.display_until).getTime() - now) / 1000)) : null;
+  const drawBase = round.last_ball_at || round.started_at;
   const drawCountdown = round.status === "drawing"
-    ? Math.max(0, Math.ceil(((round.last_ball_at || round.started_at) ? new Date(round.last_ball_at || round.started_at).getTime() + BALL_INTERVAL_MS : now) - now) / 1000)) : null;
+    ? Math.max(0, Math.ceil((new Date(drawBase).getTime() + BALL_INTERVAL_MS - now) / 1000))
+    : null;
   const soldCount = sold.rows.length;
   const sales = await pool.query(
     "SELECT COALESCE(SUM(-w.amount_cents),0)::bigint AS total FROM super_bingo_tickets t JOIN wallet_transactions w ON w.reference='super-ticket-'||t.id WHERE t.round_id=$1",
