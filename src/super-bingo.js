@@ -313,7 +313,7 @@ router.post("/claim", requireTelegramUser, async (req, res) => {
     const totalSales = Number(sales.rows[0].total);
     const prizePool = Math.floor(totalSales * 0.80);
     const houseCents = totalSales - prizePool;
-  await creditHouseShare(client, roundId, houseCents);
+  await creditHouseShare(client, round.id, houseCents);
     const eachPrize = Math.floor(prizePool / winners.length);
     let remainder = prizePool - eachPrize * winners.length;
     const winnerData = [];
