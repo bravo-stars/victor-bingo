@@ -80,6 +80,20 @@ async function drawNextBall(client, roundId) {
   if (used.size + 1 >= 75) await settleFullZigRound(client, roundId);
 }
 
+async function creditHouseShare(client, roundId, amountCents) {
+  if (amountCents <= 0) return;
+  const entry = await client.query(
+    "INSERT INTO super_bingo_house_transactions(round_id,amount_cents,reference,note) VALUES($1,$2,$3,$4) ON CONFLICT(round_id) DO NOTHING RETURNING id",
+    [roundId, amountCents, "super-house-round-" + roundId, "Super Bingo 20% House share · Round #" + roundId]
+  );
+  if (entry.rowCount === 1) {
+    await client.query(
+      "UPDATE super_bingo_house_wallet SET balance_cents=balance_cents+$1,updated_at=NOW() WHERE id=1",
+      [amountCents]
+    );
+  }
+}
+
 async function settleFullZigRound(client, roundId) {
   const ballsResult = await client.query("SELECT number FROM super_bingo_balls WHERE round_id=$1", [roundId]);
   const called = new Set(ballsResult.rows.map(row => Number(row.number)));
@@ -96,6 +110,7 @@ async function settleFullZigRound(client, roundId) {
   const totalSales = Number(sales.rows[0].total);
   const prizePool = Math.floor(totalSales * 0.80);
   const houseCents = totalSales - prizePool;
+  await creditHouseShare(client, roundId, houseCents);
   const eachPrize = winners.length ? Math.floor(prizePool / winners.length) : 0;
   let remainder = winners.length ? prizePool - eachPrize * winners.length : 0;
   const winnerData = [];
@@ -298,6 +313,7 @@ router.post("/claim", requireTelegramUser, async (req, res) => {
     const totalSales = Number(sales.rows[0].total);
     const prizePool = Math.floor(totalSales * 0.80);
     const houseCents = totalSales - prizePool;
+  await creditHouseShare(client, roundId, houseCents);
     const eachPrize = Math.floor(prizePool / winners.length);
     let remainder = prizePool - eachPrize * winners.length;
     const winnerData = [];
