@@ -950,8 +950,10 @@ const server = app.listen(PORT,"0.0.0.0",async () => {
     try {
       await migrateDatabase();
       await gameTick();
+      await superGame.tick();
       setInterval(async () => {
         await gameTick();
+        await superGame.tick();
         for (const socket of io.sockets.sockets.values()) {
           try {
             const state = await getGameState(socket.data.victorUser);
