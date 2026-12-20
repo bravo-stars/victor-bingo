@@ -16,7 +16,7 @@ test("Full Zig requires every one of the 24 numbered cells and latest ball", () 
 
 test("80/20 settlement preserves every cent for one winner", () => {
   assert.deepEqual(calculateSettlement(5000,1),{
-    grossCents:5000,houseShareCents:1000,winnerPoolCents:4000,prizeSharesCents:[4000]
+    grossCents:5000,houseShareCents:1000,winnerPoolCents:4000,prizeSharesCents:[4000],carryoverCents:0
   });
 });
 
@@ -64,6 +64,7 @@ test("no-winner round sends 20% to House and carries 80% into next round", () =>
   assert.equal(nextRound.houseShareCents, 1000);
   assert.equal(nextRound.winnerPoolCents, 8000);
   assert.deepEqual(nextRound.prizeSharesCents, [4000, 4000]);
+  assert.equal(nextRound.carryoverCents, 0, "carryover must be consumed after winners are paid");
 });
 
 test("no-winner carryover rejects invalid amounts", () => {
