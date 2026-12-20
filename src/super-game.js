@@ -50,6 +50,14 @@ async function ensureRound(client = pool) {
   return latest;
 }
 
+function isPurchaseOpen(round, now = new Date()) {
+  if (!round) return false;
+  const current = now instanceof Date ? now.getTime() : new Date(now).getTime();
+  if (round.status === "scheduled") return new Date(round.scheduled_for).getTime() > current;
+  if (round.status === "waiting") return Boolean(round.countdown_ends_at) && new Date(round.countdown_ends_at).getTime() > current;
+  return false;
+}
+
 function calculateNoWinnerSettlement(grossCents, existingCarryoverCents = 0) {
   if (!Number.isSafeInteger(grossCents) || grossCents < 0 ||
       !Number.isSafeInteger(existingCarryoverCents) || existingCarryoverCents < 0) {
@@ -259,7 +267,7 @@ async function buy(telegramId, cardNumbers) {
     const round = (await client.query(
       "SELECT * FROM super_game_rounds WHERE status IN ('scheduled','waiting') ORDER BY id DESC LIMIT 1 FOR UPDATE"
     )).rows[0];
-    if (!round||round.status!=="waiting"||new Date(round.countdown_ends_at)<=new Date()) throw new Error("ROUND_CLOSED");
+    if (!isPurchaseOpen(round)) throw new Error("ROUND_CLOSED");
     const user = (await client.query("SELECT * FROM users WHERE telegram_id=$1 FOR UPDATE",[String(telegramId)])).rows[0];
     if (!user) throw new Error("USER_NOT_FOUND");
     const own = await client.query(
@@ -304,4 +312,4 @@ async function buy(telegramId, cardNumbers) {
   }
 }
 
-module.exports = {tick,state,buy,PRICE_CENTS,nextWeekendSlot,isFullZigWinner,calculateSettlement,calculateNoWinnerSettlement};
+module.exports = {tick,state,buy,PRICE_CENTS,nextWeekendSlot,isFullZigWinner,isPurchaseOpen,calculateSettlement,calculateNoWinnerSettlement};
