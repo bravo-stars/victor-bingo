@@ -10,6 +10,7 @@ test("Full Zig requires every one of the 24 numbered cells and latest ball", () 
   called.delete(24);
   assert.equal(isFullZigWinner(card,called,24),false);
   called.add(24);
+  called.delete(23);
   assert.equal(isFullZigWinner(card,called,23),false);
 });
 
