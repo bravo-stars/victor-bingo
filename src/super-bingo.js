@@ -101,11 +101,15 @@ async function settleFullZigRound(client, roundId) {
   const winnerData = [];
   for (const w of winners) {
     const prize = eachPrize + (remainder-- > 0 ? 1 : 0);
-    await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2", [prize, w.user_id]);
-    await client.query(
-      "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'super_bingo_prize',$2,$3,$4) ON CONFLICT(reference) DO NOTHING",
+    // Create the unique ledger entry first; only a newly inserted entry
+    // may credit the wallet. This makes prize settlement safe against retries.
+    const credit = await client.query(
+      "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'super_bingo_prize',$2,$3,$4) ON CONFLICT(reference) DO NOTHING RETURNING id",
       [w.user_id, prize, "super-round-" + roundId + "-ticket-" + w.id, "Super Bingo Full Zig prize · Cartela #" + w.card_number]
     );
+    if (credit.rowCount === 1) {
+      await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2", [prize, w.user_id]);
+    }
     winnerData.push({ name: w.first_name || "Player", cardNumber: Number(w.card_number), card: w.card, prizeCents: prize });
   }
   await client.query(
@@ -299,11 +303,14 @@ router.post("/claim", requireTelegramUser, async (req, res) => {
     const winnerData = [];
     for (const w of winners) {
       const prize = eachPrize + (remainder-- > 0 ? 1 : 0);
-      await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2", [prize, w.user_id]);
-      await client.query(
-        "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'super_bingo_prize',$2,$3,$4) ON CONFLICT(reference) DO NOTHING",
+      // The unique ledger reference is the idempotency guard for each prize.
+      const credit = await client.query(
+        "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'super_bingo_prize',$2,$3,$4) ON CONFLICT(reference) DO NOTHING RETURNING id",
         [w.user_id, prize, "super-round-" + round.id + "-ticket-" + w.id, "Super Bingo Full Zig prize · Cartela #" + w.card_number]
       );
+      if (credit.rowCount === 1) {
+        await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2", [prize, w.user_id]);
+      }
       winnerData.push({ name: w.first_name || "Player", cardNumber: Number(w.card_number), card: w.card, prizeCents: prize });
     }
     await client.query(
