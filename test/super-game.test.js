@@ -1,6 +1,6 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
-const { nextWeekendSlot, isFullZigWinner, calculateSettlement } = require("../src/super-game");
+const { nextWeekendSlot, isFullZigWinner, calculateSettlement, calculateNoWinnerSettlement } = require("../src/super-game");
 
 test("Full Zig requires every one of the 24 numbered cells and latest ball", () => {
   const card = Array.from({length:5},(_,r)=>Array.from({length:5},(_,c)=>r*5+c+1));
@@ -41,4 +41,23 @@ test("next round is scheduled for Saturday 11:30 Ethiopia time", () => {
 test("after Saturday's start time, next round is Sunday 11:30 Ethiopia time", () => {
   const next=nextWeekendSlot(new Date("2026-12-19T08:31:00.000Z"));
   assert.equal(next.toISOString(),"2026-12-20T08:30:00.000Z");
+});
+
+
+test("no-winner round sends 20% to House and carries 80% into next round", () => {
+  assert.deepEqual(calculateNoWinnerSettlement(5000), {
+    grossCents: 5000,
+    houseShareCents: 1000,
+    carryoverCents: 4000
+  });
+  assert.deepEqual(calculateNoWinnerSettlement(10001), {
+    grossCents: 10001,
+    houseShareCents: 2000,
+    carryoverCents: 8001
+  });
+});
+
+test("no-winner carryover rejects invalid amounts", () => {
+  assert.throws(() => calculateNoWinnerSettlement(-1), /INVALID_SETTLEMENT/);
+  assert.throws(() => calculateNoWinnerSettlement(1.5), /INVALID_SETTLEMENT/);
 });
