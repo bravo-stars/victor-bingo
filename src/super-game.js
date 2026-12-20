@@ -49,6 +49,22 @@ async function ensureRound(client = pool) {
   return latest;
 }
 
+function calculateSettlement(grossCents, winnerCount) {
+  if (!Number.isSafeInteger(grossCents) || grossCents < 0 || !Number.isSafeInteger(winnerCount) || winnerCount < 1) {
+    throw new Error("INVALID_SETTLEMENT");
+  }
+  const houseShareCents = Math.floor(grossCents * 20 / 100);
+  const winnerPoolCents = grossCents - houseShareCents;
+  const each = Math.floor(winnerPoolCents / winnerCount);
+  let remainder = winnerPoolCents - each * winnerCount;
+  const prizeSharesCents = Array.from({length:winnerCount}, () => {
+    const share = each + (remainder > 0 ? 1 : 0);
+    if (remainder > 0) remainder--;
+    return share;
+  });
+  return {grossCents,houseShareCents,winnerPoolCents,prizeSharesCents};
+}
+
 function isFullZigWinner(card, called, latestBall) {
   if (!Array.isArray(card) || card.length!==5 || !latestBall) return false;
   const numbers = card.flat().filter(n => Number.isInteger(n) && n!==0);
@@ -69,15 +85,12 @@ async function settleWinners(client, roundId, latestBall) {
   if (!winners.length) return false;
 
   const gross = tickets.rows.length * PRICE_CENTS;
-  const houseShare = Math.floor(gross * 20 / 100);
-  const winnerPool = gross - houseShare;
-  const baseShare = Math.floor(winnerPool / winners.length);
-  let remainder = winnerPool - baseShare * winners.length;
-
+  const settlement = calculateSettlement(gross,winners.length);
+  const houseShare = settlement.houseShareCents;
   const walletWinners = [];
-  for (const ticket of winners) {
-    const prize = baseShare + (remainder>0 ? 1 : 0);
-    if (remainder>0) remainder--;
+  for (let index=0; index<winners.length; index++) {
+    const ticket = winners[index];
+    const prize = settlement.prizeSharesCents[index];
     await client.query("UPDATE users SET wallet_cents=wallet_cents+$1 WHERE id=$2",[prize,ticket.user_id]);
     await client.query(
       "INSERT INTO wallet_transactions(user_id,type,amount_cents,reference,note) VALUES($1,'super_prize',$2,$3,$4)",
@@ -172,7 +185,6 @@ async function state(user) {
     pool.query("SELECT COUNT(*)::int AS n FROM super_round_tickets WHERE round_id=$1",[round.id]),
     pool.query("SELECT card_number FROM super_round_tickets WHERE round_id=$1",[round.id]),
     pool.query("SELECT wallet_cents FROM users WHERE id=$1",[user.id]),
-    pool.query("SELECT balance_cents FROM super_house_wallet WHERE id=1")
   ]);
   return {
     round:{
@@ -188,8 +200,7 @@ async function state(user) {
     },
     tickets:tickets.rows.map(t=>({id:Number(t.id),cardNumber:Number(t.card_number),card:t.card})),
     balls:balls.rows.map(row=>Number(row.number)),
-    balanceCents:Number(wallet.rows[0]?.wallet_cents||0),
-    houseWalletCents:Number(house.rows[0]?.balance_cents||0)
+    balanceCents:Number(wallet.rows[0]?.wallet_cents||0)
   };
 }
 
@@ -249,4 +260,4 @@ async function buy(telegramId, cardNumbers) {
   }
 }
 
-module.exports = {tick,state,buy,PRICE_CENTS,nextWeekendSlot,isFullZigWinner};
+module.exports = {tick,state,buy,PRICE_CENTS,nextWeekendSlot,isFullZigWinner,calculateSettlement};
