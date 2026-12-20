@@ -42,7 +42,7 @@ async function ensureRound(client = pool) {
     const at = nextWeekendSlot();
     const carryover = Number(latest?.carryover_cents || 0);
     const inserted = await client.query(
-      "INSERT INTO super_game_rounds(status,scheduled_for,prize_pool_cents) VALUES('scheduled',$1,$2) RETURNING *",
+      "INSERT INTO super_game_rounds(status,scheduled_for,prize_pool_cents,carryover_cents) VALUES('scheduled',$1,$2,$2) RETURNING *",
       [at, carryover]
     );
     return inserted.rows[0];
