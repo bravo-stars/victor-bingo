@@ -49,7 +49,7 @@ CREATE TABLE IF NOT EXISTS wallet_transactions (
 );
 -- Backward-compatible migration for the legacy BravoBingo wallet tables.
 -- Preserve Telegram identities and balances; never overwrite a migrated Victor wallet on restart.
-DO $
+DO $legacy$
 BEGIN
   IF to_regclass('public.bot_users') IS NOT NULL AND to_regclass('public.wallets') IS NOT NULL THEN
     INSERT INTO users(id,telegram_id,first_name,username,wallet_cents)
@@ -65,7 +65,7 @@ END $legacy$;
 ALTER TABLE wallet_transactions ADD COLUMN IF NOT EXISTS type TEXT;
 ALTER TABLE wallet_transactions ADD COLUMN IF NOT EXISTS reference TEXT;
 ALTER TABLE wallet_transactions ADD COLUMN IF NOT EXISTS note TEXT;
-DO $
+DO $legacy$
 BEGIN
   IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_transactions' AND column_name='kind') THEN
     EXECUTE 'UPDATE wallet_transactions SET type=COALESCE(type,kind)';
@@ -78,7 +78,7 @@ END $legacy$;
 ALTER TABLE wallet_transactions ALTER COLUMN type SET NOT NULL;
 ALTER TABLE wallet_transactions ALTER COLUMN reference SET NOT NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS wallet_transactions_reference_unique ON wallet_transactions(reference);
-DO $
+DO $legacy$
 BEGIN
   IF (SELECT data_type FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_transactions' AND column_name='created_at')='text' THEN
     ALTER TABLE wallet_transactions ALTER COLUMN created_at TYPE TIMESTAMPTZ USING created_at::timestamptz;
