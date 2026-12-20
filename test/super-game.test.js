@@ -21,10 +21,10 @@ test("80/20 settlement preserves every cent for one winner", () => {
 });
 
 test("80% prize pool is split equally with deterministic remainder cents", () => {
-  const result=calculateSettlement(10001,3);
+  const result=calculateSettlement(10000,3);
   assert.equal(result.houseShareCents,2000);
-  assert.equal(result.winnerPoolCents,8001);
-  assert.deepEqual(result.prizeSharesCents,[2667,2667,2667]);
+  assert.equal(result.winnerPoolCents,8000);
+  assert.deepEqual(result.prizeSharesCents,[2667,2667,2666]);
   assert.equal(result.houseShareCents+result.prizeSharesCents.reduce((a,b)=>a+b,0),result.grossCents);
 });
 
