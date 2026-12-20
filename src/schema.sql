@@ -153,6 +153,25 @@ CREATE TABLE IF NOT EXISTS super_bingo_balls (
 CREATE INDEX IF NOT EXISTS super_bingo_tickets_round_idx ON super_bingo_tickets(round_id);
 CREATE INDEX IF NOT EXISTS super_bingo_balls_round_idx ON super_bingo_balls(round_id);
 
+-- Dedicated, auditable Super Bingo House Wallet (separate from player wallets).
+CREATE TABLE IF NOT EXISTS super_bingo_house_wallet (
+  id SMALLINT PRIMARY KEY CHECK (id = 1),
+  balance_cents BIGINT NOT NULL DEFAULT 0 CHECK (balance_cents >= 0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO super_bingo_house_wallet(id,balance_cents)
+VALUES (1,0) ON CONFLICT(id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS super_bingo_house_transactions (
+  id BIGSERIAL PRIMARY KEY,
+  round_id BIGINT NOT NULL UNIQUE REFERENCES super_bingo_rounds(id),
+  amount_cents BIGINT NOT NULL CHECK (amount_cents >= 0),
+  reference TEXT NOT NULL UNIQUE,
+  note TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+
 -- Defense in depth: permit at most one scheduled round and one live drawing round.
 -- A scheduled round may coexist with the current drawing round.
 CREATE UNIQUE INDEX IF NOT EXISTS super_bingo_single_scheduled_round
