@@ -40,13 +40,20 @@ async function ensureRound(client = pool) {
   const latest = q.rows[0];
   if (!latest || latest.status === "completed") {
     const at = nextWeekendSlot();
+    const carryover = Number(latest?.carryover_cents || 0);
     const inserted = await client.query(
-      "INSERT INTO super_game_rounds(status,scheduled_for) VALUES('scheduled',$1) RETURNING *",
-      [at]
+      "INSERT INTO super_game_rounds(status,scheduled_for,prize_pool_cents) VALUES('scheduled',$1,$2) RETURNING *",
+      [at, carryover]
     );
     return inserted.rows[0];
   }
   return latest;
+}
+
+function calculateNoWinnerSettlement(grossCents) {
+  if (!Number.isSafeInteger(grossCents) || grossCents < 0) throw new Error("INVALID_SETTLEMENT");
+  const houseShareCents = Math.floor(grossCents * 20 / 100);
+  return { grossCents, houseShareCents, carryoverCents: grossCents - houseShareCents };
 }
 
 function calculateSettlement(grossCents, winnerCount) {
@@ -84,7 +91,8 @@ async function settleWinners(client, roundId, latestBall) {
   const winners = tickets.rows.filter(t=>isFullZigWinner(t.card,called,latestBall));
   if (!winners.length) return false;
 
-  const gross = tickets.rows.length * PRICE_CENTS;
+  const roundData = (await client.query("SELECT prize_pool_cents FROM super_game_rounds WHERE id=$1 FOR UPDATE",[roundId])).rows[0];
+  const gross = Number(roundData.prize_pool_cents);
   const settlement = calculateSettlement(gross,winners.length);
   const houseShare = settlement.houseShareCents;
   const walletWinners = [];
@@ -122,6 +130,29 @@ async function settleWinners(client, roundId, latestBall) {
   return true;
 }
 
+async function settleNoWinner(client, roundId) {
+  const round = (await client.query(
+    "SELECT prize_pool_cents FROM super_game_rounds WHERE id=$1 FOR UPDATE",
+    [roundId]
+  )).rows[0];
+  const settlement = calculateNoWinnerSettlement(Number(round.prize_pool_cents || 0));
+  if (settlement.houseShareCents > 0) {
+    await client.query(
+      "INSERT INTO super_house_transactions(round_id,amount_cents,reference,note) VALUES($1,$2,$3,$4)",
+      [roundId,settlement.houseShareCents,"super-house-round-"+roundId,"20% House share · Super Bingo Round #"+roundId+" (no winner)"]
+    );
+    await client.query(
+      "UPDATE super_house_wallet SET balance_cents=balance_cents+$1,updated_at=NOW() WHERE id=1",
+      [settlement.houseShareCents]
+    );
+  }
+  await client.query(
+    "UPDATE super_game_rounds SET status='completed',winners='[]'::jsonb,house_cents=$2,carryover_cents=$3,completed_at=NOW() WHERE id=$1",
+    [roundId,settlement.houseShareCents,settlement.carryoverCents]
+  );
+  return settlement;
+}
+
 async function draw(client, roundId) {
   const q = await client.query("SELECT number FROM super_drawn_balls WHERE round_id=$1",[roundId]);
   const used = new Set(q.rows.map(row=>Number(row.number)));
@@ -136,7 +167,8 @@ async function draw(client, roundId) {
     [roundId,number,used.size+1]
   );
   await client.query("UPDATE super_game_rounds SET last_ball_at=NOW() WHERE id=$1",[roundId]);
-  await settleWinners(client,roundId,number);
+  const hasWinner = await settleWinners(client,roundId,number);
+  if (!hasWinner && used.size + 1 >= 75) await settleNoWinner(client,roundId);
 }
 
 async function tick() {
@@ -260,4 +292,4 @@ async function buy(telegramId, cardNumbers) {
   }
 }
 
-module.exports = {tick,state,buy,PRICE_CENTS,nextWeekendSlot,isFullZigWinner,calculateSettlement};
+module.exports = {tick,state,buy,PRICE_CENTS,nextWeekendSlot,isFullZigWinner,calculateSettlement,calculateNoWinnerSettlement};
