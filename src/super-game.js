@@ -179,12 +179,12 @@ async function tick() {
 
 async function state(user) {
   const round = (await pool.query("SELECT * FROM super_game_rounds ORDER BY id DESC LIMIT 1")).rows[0] || await ensureRound();
-  const [tickets,balls,sold,soldCards,wallet,house] = await Promise.all([
+  const [tickets,balls,sold,soldCards,wallet] = await Promise.all([
     pool.query("SELECT id,card_number,card FROM super_round_tickets WHERE round_id=$1 AND user_id=$2 ORDER BY id",[round.id,user.id]),
     pool.query("SELECT number FROM super_drawn_balls WHERE round_id=$1 ORDER BY draw_order",[round.id]),
     pool.query("SELECT COUNT(*)::int AS n FROM super_round_tickets WHERE round_id=$1",[round.id]),
     pool.query("SELECT card_number FROM super_round_tickets WHERE round_id=$1",[round.id]),
-    pool.query("SELECT wallet_cents FROM users WHERE id=$1",[user.id]),
+    pool.query("SELECT wallet_cents FROM users WHERE id=$1",[user.id])
   ]);
   return {
     round:{
