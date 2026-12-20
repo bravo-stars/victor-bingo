@@ -55,6 +55,15 @@ test("no-winner round sends 20% to House and carries 80% into next round", () =>
     houseShareCents: 2000,
     carryoverCents: 8001
   });
+  assert.deepEqual(calculateNoWinnerSettlement(5000, 4000), {
+    grossCents: 5000,
+    houseShareCents: 1000,
+    carryoverCents: 8000
+  });
+  const nextRound = calculateSettlement(5000, 2, 4000);
+  assert.equal(nextRound.houseShareCents, 1000);
+  assert.equal(nextRound.winnerPoolCents, 8000);
+  assert.deepEqual(nextRound.prizeSharesCents, [4000, 4000]);
 });
 
 test("no-winner carryover rejects invalid amounts", () => {
