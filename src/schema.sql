@@ -151,3 +151,20 @@ CREATE TABLE IF NOT EXISTS super_drawn_balls (
 );
 CREATE INDEX IF NOT EXISTS super_tickets_round_idx ON super_round_tickets(round_id);
 CREATE INDEX IF NOT EXISTS super_balls_round_idx ON super_drawn_balls(round_id);
+
+-- Isolated Super Bingo House Wallet and auditable, one-time round settlements.
+CREATE TABLE IF NOT EXISTS super_house_wallet (
+  id SMALLINT PRIMARY KEY CHECK (id=1),
+  balance_cents BIGINT NOT NULL DEFAULT 0 CHECK (balance_cents>=0),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+INSERT INTO super_house_wallet(id,balance_cents) VALUES(1,0) ON CONFLICT(id) DO NOTHING;
+
+CREATE TABLE IF NOT EXISTS super_house_transactions (
+  id BIGSERIAL PRIMARY KEY,
+  round_id BIGINT NOT NULL UNIQUE REFERENCES super_game_rounds(id),
+  amount_cents BIGINT NOT NULL CHECK (amount_cents>=0),
+  reference TEXT NOT NULL UNIQUE,
+  note TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
