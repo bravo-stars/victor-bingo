@@ -50,18 +50,27 @@ async function ensureRound(client = pool) {
   return latest;
 }
 
-function calculateNoWinnerSettlement(grossCents) {
-  if (!Number.isSafeInteger(grossCents) || grossCents < 0) throw new Error("INVALID_SETTLEMENT");
-  const houseShareCents = Math.floor(grossCents * 20 / 100);
-  return { grossCents, houseShareCents, carryoverCents: grossCents - houseShareCents };
-}
-
-function calculateSettlement(grossCents, winnerCount) {
-  if (!Number.isSafeInteger(grossCents) || grossCents < 0 || !Number.isSafeInteger(winnerCount) || winnerCount < 1) {
+function calculateNoWinnerSettlement(grossCents, existingCarryoverCents = 0) {
+  if (!Number.isSafeInteger(grossCents) || grossCents < 0 ||
+      !Number.isSafeInteger(existingCarryoverCents) || existingCarryoverCents < 0) {
     throw new Error("INVALID_SETTLEMENT");
   }
   const houseShareCents = Math.floor(grossCents * 20 / 100);
-  const winnerPoolCents = grossCents - houseShareCents;
+  return {
+    grossCents,
+    houseShareCents,
+    carryoverCents: existingCarryoverCents + grossCents - houseShareCents
+  };
+}
+
+function calculateSettlement(grossCents, winnerCount, carryoverCents = 0) {
+  if (!Number.isSafeInteger(grossCents) || grossCents < 0 ||
+      !Number.isSafeInteger(winnerCount) || winnerCount < 1 ||
+      !Number.isSafeInteger(carryoverCents) || carryoverCents < 0) {
+    throw new Error("INVALID_SETTLEMENT");
+  }
+  const houseShareCents = Math.floor(grossCents * 20 / 100);
+  const winnerPoolCents = grossCents - houseShareCents + carryoverCents;
   const each = Math.floor(winnerPoolCents / winnerCount);
   let remainder = winnerPoolCents - each * winnerCount;
   const prizeSharesCents = Array.from({length:winnerCount}, () => {
@@ -91,9 +100,10 @@ async function settleWinners(client, roundId, latestBall) {
   const winners = tickets.rows.filter(t=>isFullZigWinner(t.card,called,latestBall));
   if (!winners.length) return false;
 
-  const roundData = (await client.query("SELECT prize_pool_cents FROM super_game_rounds WHERE id=$1 FOR UPDATE",[roundId])).rows[0];
-  const gross = Number(roundData.prize_pool_cents);
-  const settlement = calculateSettlement(gross,winners.length);
+  const roundData = (await client.query("SELECT prize_pool_cents,carryover_cents FROM super_game_rounds WHERE id=$1 FOR UPDATE",[roundId])).rows[0];
+  const carryover = Number(roundData.carryover_cents || 0);
+  const gross = Number(roundData.prize_pool_cents) - carryover;
+  const settlement = calculateSettlement(gross,winners.length,carryover);
   const houseShare = settlement.houseShareCents;
   const walletWinners = [];
   for (let index=0; index<winners.length; index++) {
@@ -132,10 +142,12 @@ async function settleWinners(client, roundId, latestBall) {
 
 async function settleNoWinner(client, roundId) {
   const round = (await client.query(
-    "SELECT prize_pool_cents FROM super_game_rounds WHERE id=$1 FOR UPDATE",
+    "SELECT prize_pool_cents,carryover_cents FROM super_game_rounds WHERE id=$1 FOR UPDATE",
     [roundId]
   )).rows[0];
-  const settlement = calculateNoWinnerSettlement(Number(round.prize_pool_cents || 0));
+  const carryover = Number(round.carryover_cents || 0);
+  const newSales = Number(round.prize_pool_cents || 0) - carryover;
+  const settlement = calculateNoWinnerSettlement(newSales,carryover);
   if (settlement.houseShareCents > 0) {
     await client.query(
       "INSERT INTO super_house_transactions(round_id,amount_cents,reference,note) VALUES($1,$2,$3,$4)",
