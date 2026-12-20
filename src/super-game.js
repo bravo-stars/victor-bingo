@@ -61,13 +61,13 @@ async function draw(c,id) {
 }
 async function state(user) {
   const r=(await pool.query("SELECT * FROM super_game_rounds ORDER BY id DESC LIMIT 1")).rows[0] || await ensureRound();
-  const [tickets,balls,sold,wallet]=await Promise.all([
+  const [tickets,balls,sold,soldCards,wallet]=await Promise.all([
     pool.query("SELECT id,card_number,card FROM super_round_tickets WHERE round_id=$1 AND user_id=$2 ORDER BY id",[r.id,user.id]),
     pool.query("SELECT number FROM super_drawn_balls WHERE round_id=$1 ORDER BY draw_order",[r.id]),
     pool.query("SELECT COUNT(*)::int n FROM super_round_tickets WHERE round_id=$1",[r.id]),
     pool.query("SELECT wallet_cents FROM users WHERE id=$1",[user.id])
   ]);
-  return {round:{id:Number(r.id),status:r.status,scheduledFor:r.scheduled_for,countdown:r.countdown_ends_at?Math.max(0,Math.ceil((new Date(r.countdown_ends_at)-Date.now())/1000)):null,sold:Number(sold.rows[0].n),prizePoolCents:Number(r.prize_pool_cents),houseCents:Number(r.house_cents)},tickets:tickets.rows.map(t=>({id:Number(t.id),cardNumber:Number(t.card_number),card:t.card})),balls:balls.rows.map(x=>Number(x.number)),balanceCents:Number(wallet.rows[0]?.wallet_cents||0)};
+  return {round:{id:Number(r.id),status:r.status,scheduledFor:r.scheduled_for,countdown:r.countdown_ends_at?Math.max(0,Math.ceil((new Date(r.countdown_ends_at)-Date.now())/1000)):null,sold:Number(sold.rows[0].n),soldCardNumbers:soldCards.rows.map(x=>Number(x.card_number)),prizePoolCents:Number(r.prize_pool_cents),houseCents:Number(r.house_cents)},tickets:tickets.rows.map(t=>({id:Number(t.id),cardNumber:Number(t.card_number),card:t.card})),balls:balls.rows.map(x=>Number(x.number)),balanceCents:Number(wallet.rows[0]?.wallet_cents||0)};
 }
 async function buy(telegramId, cardNumbers) {
   if(!Array.isArray(cardNumbers)||cardNumbers.length<1||cardNumbers.length>MAX_PER_PLAYER) throw new Error("INVALID_CARD");
