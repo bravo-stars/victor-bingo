@@ -77,6 +77,15 @@ BEGIN
 END $legacy$;
 ALTER TABLE wallet_transactions ALTER COLUMN type SET NOT NULL;
 ALTER TABLE wallet_transactions ALTER COLUMN reference SET NOT NULL;
+DO $legacy$
+BEGIN
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_transactions' AND column_name='kind') THEN
+    ALTER TABLE wallet_transactions ALTER COLUMN kind DROP NOT NULL;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='wallet_transactions' AND column_name='description') THEN
+    ALTER TABLE wallet_transactions ALTER COLUMN description DROP NOT NULL;
+  END IF;
+END $legacy$;
 CREATE UNIQUE INDEX IF NOT EXISTS wallet_transactions_reference_unique ON wallet_transactions(reference);
 DO $legacy$
 BEGIN
