@@ -110,7 +110,7 @@ async function settleFullZigRound(client, roundId) {
   const totalSales = Number(sales.rows[0].total);
   const prizePool = Math.floor(totalSales * 0.80);
   const houseCents = totalSales - prizePool;
-  await creditHouseShare(client, roundId, houseCents);
+  await creditHouseShare(client, round.id, houseCents);
   const eachPrize = winners.length ? Math.floor(prizePool / winners.length) : 0;
   let remainder = winners.length ? prizePool - eachPrize * winners.length : 0;
   const winnerData = [];
