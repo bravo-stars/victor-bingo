@@ -5,6 +5,7 @@ const { Bot, InlineKeyboard, Keyboard, InputFile } = require("grammy");
 const { pool, testDbConnection, migrateDatabase } = require("./db");
 const { requireTelegramUser, verifyTelegramInitData, allowUserRequest } = require("./auth");
 const { gameTick, buyTickets, cancelTicket, previewCard, getGameState, claimBingo } = require("./game");
+const superGame = require("./super-game");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -24,6 +25,10 @@ app.get("/api/config", (req,res) => res.json({
   telebirrNumber:"0905061445",
   botUrl:process.env.BOT_USERNAME ? "https://t.me/" + process.env.BOT_USERNAME.replace(/^@/,"") : null
 }));
+
+app.get("/super", (req,res) => res.sendFile(require("path").join(__dirname,"..","public","super.html")));
+app.get("/api/super/state", requireTelegramUser, async (req,res) => { try { res.json(await superGame.state(req.victorUser)); } catch(e) { console.error(e); res.status(500).json({error:"Could not load Super Bingo state."}); } });
+app.post("/api/super/tickets", requireTelegramUser, async (req,res) => { try { const result=await superGame.buy(req.victorUser.telegram_id,req.body?.cardNumbers||[]); res.json({ok:true,tickets:result.tickets,balanceCents:result.balanceCents}); } catch(e) { const messages={INVALID_CARD:"Choose 1 or 2 different Cartelas from 1 to 1250.",ROUND_CLOSED:"Super Bingo is not accepting Cartela purchases now.",MAX_TICKETS:"You can buy a maximum of 2 Cartelas per Super Bingo round.",CARD_SOLD:"A selected Cartela has already been sold.",INSUFFICIENT_BALANCE:"Your Wallet balance is not enough. Please deposit first."}; res.status(400).json({error:messages[e.message]||"Could not buy Super Bingo Cartela."}); } });
 
 app.get("/api/state", requireTelegramUser, async (req,res) => {
   try { res.json(await getGameState(req.victorUser)); }
@@ -626,6 +631,7 @@ B  I  N  G  O
   });
   const sendMainMenu = async ctx => {
     const keyboard = new InlineKeyboard().webApp("🎮 Play Victor Bingo", BASE_URL + "/").row()
+      .webApp("🏆 Super Bingo", BASE_URL + "/super").row()
       .text("💰 My balance", "wallet:balance").row()
       .text("💳 Deposit", "wallet:deposit").row()
       .text("💸 Withdrawal", "wallet:withdrawal").row()
