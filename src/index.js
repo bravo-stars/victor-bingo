@@ -5,6 +5,7 @@ const { Bot, InlineKeyboard, Keyboard, InputFile } = require("grammy");
 const { pool, testDbConnection, migrateDatabase } = require("./db");
 const { requireTelegramUser, verifyTelegramInitData, allowUserRequest } = require("./auth");
 const { gameTick, buyTickets, cancelTicket, previewCard, getGameState, claimBingo } = require("./game");
+const { router: superBingoRouter, superBingoTick } = require("./super-bingo");
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -16,6 +17,7 @@ const BASE_URL = process.env.RENDER_EXTERNAL_URL || "https://victor-bingo.onrend
 app.use(express.json({ limit: "10mb" }));
 app.use(express.static("public"));
 app.use("/api/admin", require("./admin"));
+app.use("/api/super-bingo", superBingoRouter);
 
 app.get("/health", (req,res) => res.json({ok:true,service:"victor-bingo"}));
 app.get("/api/config", (req,res) => res.json({
@@ -944,8 +946,10 @@ const server = app.listen(PORT,"0.0.0.0",async () => {
     try {
       await migrateDatabase();
       await gameTick();
+      await superBingoTick();
       setInterval(async () => {
         await gameTick();
+        await superBingoTick();
         for (const socket of io.sockets.sockets.values()) {
           try {
             const state = await getGameState(socket.data.victorUser);

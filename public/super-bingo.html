@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#101a2b">
+<title>Victor Bingo · Super Bingo</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:12px;background:radial-gradient(ellipse at top,#243a5b,#101a2b 65%,#080f1c);color:#f8fafc;font-family:Arial,sans-serif}.wrap{max-width:760px;margin:auto}.top{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}.top a{color:#bfdbfe;text-decoration:none;font-weight:800}.brand{font-size:19px;font-weight:900;color:#facc15}.hero,.panel{background:#182943;border:1px solid #3b5273;border-radius:17px;padding:13px;margin-bottom:10px}.hero{text-align:center;border-color:#b8860b;background:linear-gradient(145deg,#172554,#182943 65%,#3b1d42)}h1{font-size:24px;margin:3px 0 8px;color:#facc15}.sub{font-size:12px;color:#cbd5e1;line-height:1.6}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:12px}.stat{background:#101a2b;border:1px solid #405675;border-radius:11px;padding:8px 3px}.stat small{display:block;color:#aebbd0;font-size:10px;font-weight:800}.stat strong{display:block;color:#fff;font-size:17px;margin-top:4px}.balance{color:#4ade80!important}.notice{font-size:12px;color:#facc15;text-align:center;min-height:18px;margin:8px 0}.button{border:0;border-radius:10px;padding:11px 13px;font-weight:900;background:#facc15;color:#172033;width:100%;cursor:pointer}.button:disabled{opacity:.45}.grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;max-height:310px;overflow:auto;padding:4px;background:#101a2b;border-radius:12px}.card-no{border:1px solid #40516c;background:#263a58;color:#fff;border-radius:8px;padding:8px 1px;font-weight:800;font-size:12px}.card-no.selected{background:#facc15;color:#172033;border-color:#fde047}.card-no.sold{background:#b91c1c;color:#fff;border-color:#ef4444}.card-no.owned{background:#15803d;color:#fff;border-color:#4ade80}.muted{font-size:11px;color:#aebbd0;line-height:1.5}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:9px}.ticket{background:#f8fafc;color:#172033;border-radius:13px;padding:9px}.ticket h3{text-align:center;margin:0 0 7px;color:#1d4ed8}.bingo{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}.cell{aspect-ratio:1;display:grid;place-items:center;background:#e2e8f0;border-radius:5px;font-weight:900;font-size:clamp(12px,3vw,17px);color:#172033}.cell.hit{background:#16a34a;color:#fff}.cell.free{background:#2563eb;color:#fff}.ticket .button{margin-top:8px;background:#16a34a;color:white}.balls{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.ball{aspect-ratio:1;display:grid;place-items:center;background:#263a58;border:1px solid #40516c;border-radius:4px;font-size:12px;font-weight:800}.ball.called{background:#15803d;color:#fff;border-color:#4ade80}.ball.head{background:#2563eb;color:#fff}.ball.head:nth-child(2){background:#ec4899}.ball.head:nth-child(3){background:#16a34a}.ball.head:nth-child(4){background:#f97316}.ball.head:nth-child(5){background:#dc2626}.pill{display:inline-block;border-radius:20px;padding:5px 10px;background:#334155;color:#facc15;font-size:11px;font-weight:900}.hidden{display:none!important}@media(max-width:430px){body{padding:8px}.grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}.card-no{padding:8px 0;font-size:11px}.hero,.panel{padding:10px}.stats{gap:4px}.stat strong{font-size:15px}}
+</style>
+</head>
+<body><main class="wrap">
+<div class="top"><a href="/">← Victor Bingo</a><div class="brand">🏆 SUPER BINGO</div></div>
+<section class="hero">
+ <h1>🏆 SUPER BINGO ROOM</h1>
+ <div class="sub">50 ETB per Cartela · Saturdays & Sundays · 11:30 AM Ethiopia time<br>FULL ZIG: all 24 numbered cells must be called. Center FREE counts automatically.<br>80% of total sales goes to Full Zig winners · 20% to House.</div>
+ <div class="stats">
+  <div class="stat"><small>ROOM STATUS</small><strong id="status">LOADING</strong></div>
+  <div class="stat"><small>SOLD</small><strong id="sold">0</strong></div>
+  <div class="stat"><small>BALANCE</small><strong class="balance" id="balance">•••• ETB</strong></div>
+ </div>
+ <div class="notice" id="notice">Connecting to Super Bingo…</div>
+ <div class="sub" id="schedule">Next game: checking schedule…</div>
+</section>
+<section class="panel" id="salesPanel">
+ <h2>🎟️ Choose Cartela · 50 ETB each</h2>
+ <p class="muted">Select any available Cartela number. Sales remain open until the scheduled game starts.</p>
+ <div class="grid" id="selection"></div>
+ <p class="muted" id="selectionCount">0 Cartela selected</p>
+ <button class="button" id="buy">BUY SELECTED CARTELAS</button>
+</section>
+<section class="panel hidden" id="gamePanel">
+ <h2>🎱 Called Numbers · <span id="ballCount">0/75</span></h2>
+ <div class="balls" id="balls"></div>
+</section>
+<section class="panel">
+ <h2>🎟️ MY SUPER CARTELAS</h2>
+ <div class="cards" id="myCards"><p class="muted">Your purchased Cartelas will appear here.</p></div>
+</section>
+<section class="panel hidden" id="winnersPanel"><h2>🏆 LAST SUPER BINGO RESULT</h2><div id="winners"></div></section>
+<div class="muted" style="text-align:center">Victor Bingo · Super Bingo is separate from the regular 10 ETB Bingo room.</div>
+</main>
+<script>
+const tg=window.Telegram?.WebApp;if(tg){tg.ready();tg.expand();}
+const $=id=>document.getElementById(id);
+const headers={"Content-Type":"application/json","X-Telegram-Init-Data":tg?.initData||""};
+let state=null,selected=new Set(),busy=false;
+const money=c=>(Number(c||0)/100).toFixed(2)+" ETB";
+async function api(url,options={}){const r=await fetch(url,{...options,headers:{...headers,...(options.headers||{})}});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(d.error||"Request failed");return d;}
+function fmtDate(value){if(!value)return "Schedule is being prepared";return new Date(value).toLocaleString("en-ET",{timeZone:"Africa/Addis_Ababa",weekday:"long",year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit",hour12:true});}
+function renderSelection(s){const box=$("selection");box.innerHTML="";const sold=new Set(s.soldCardNumbers||[]),owned=new Set((s.tickets||[]).map(t=>Number(t.cardNumber)));for(let n=1;n<=600;n++){const b=document.createElement("button");b.className="card-no";b.textContent=n;if(owned.has(n)){b.classList.add("owned");b.disabled=true;}else if(sold.has(n)){b.classList.add("sold");b.disabled=true;}else if(selected.has(n))b.classList.add("selected");b.addEventListener("click",()=>{if(selected.has(n))selected.delete(n);else selected.add(n);renderSelection(s);});box.appendChild(b);} $("selectionCount").textContent=selected.size+" Cartela selected · Total "+(selected.size*50).toFixed(2)+" ETB";$("buy").disabled=s.round?.status!=="scheduled"||!selected.size||busy;}
+function renderBalls(balls){const box=$("balls");box.innerHTML="";["B","I","N","G","O"].forEach(x=>{const e=document.createElement("div");e.className="ball head";e.textContent=x;box.appendChild(e);});const called=new Set(balls);for(let row=0;row<15;row++)for(let col=0;col<5;col++){const n=col*15+row+1,e=document.createElement("div");e.className="ball"+(called.has(n)?" called":"");e.textContent=n;box.appendChild(e);} $("ballCount").textContent=balls.length+"/75";}
+function fullCard(card,called){const set=new Set(called);return card.flat().filter(n=>Number(n)!==0).every(n=>set.has(Number(n)));}
+function renderTickets(s){const host=$("myCards");host.innerHTML="";if(!s.tickets?.length){host.innerHTML='<p class="muted">No Cartela purchased for this round yet.</p>';return;}const called=new Set(s.balls||[]);for(const t of s.tickets){const card=document.createElement("article");card.className="ticket";const title=document.createElement("h3");title.textContent="SUPER CARTELA #"+t.cardNumber;const grid=document.createElement("div");grid.className="bingo";t.card.flat().forEach(n=>{const c=document.createElement("div");c.className="cell";if(Number(n)===0){c.textContent="FREE";c.classList.add("free");}else{c.textContent=n;if(called.has(Number(n)))c.classList.add("hit");}grid.appendChild(c);});card.append(title,grid);const button=document.createElement("button");button.className="button";const ready=fullCard(t.card,s.balls||[]);button.textContent=ready?"🏆 CLAIM FULL ZIG BINGO":"FULL ZIG · "+t.card.flat().filter(n=>Number(n)!==0&&called.has(Number(n))).length+"/24";button.disabled=!ready||s.round?.status!=="drawing"||busy;button.addEventListener("click",()=>claim(t.id));card.appendChild(button);host.appendChild(card);}}
+function render(s){state=s;const r=s.round;$("balance").textContent=money(s.balanceCents);$("sold").textContent=r?.sold??0;$("status").textContent=(r?.status||"WAITING").replace("_"," ").toUpperCase();$("schedule").textContent="Next game: "+fmtDate(r?.startAt);$("gamePanel").classList.toggle("hidden",!r||!["drawing","completed"].includes(r.status));$("salesPanel").classList.toggle("hidden",!r||r.status!=="scheduled");if(r?.status==="scheduled"){$("notice").textContent="Cartela sales are OPEN until 11:30 AM."; }else if(r?.status==="drawing"){$("notice").textContent="Game is LIVE · Cartela sales are CLOSED."; }else if(r?.status==="completed"){$("notice").textContent="Round completed · Prize pool: "+money(r.prizePoolCents);}else{$("notice").textContent=r?.status==="no_sales"?"No Cartelas were sold for the last scheduled round.":"Waiting for the next scheduled round.";}renderSelection(s);renderBalls(s.balls||[]);renderTickets(s);const winners=(r?.winners?.length?r.winners:(s.lastResult?.winners||[]));$("winnersPanel").classList.toggle("hidden",!winners.length);$("winners").textContent=winners.length?"TOTAL PRIZE POOL: "+money(s.lastResult?.prizePoolCents||r?.prizePoolCents)+"\n"+winners.map(w=>"Cartela #"+w.cardNumber+" · "+w.name+" · "+money(w.prizeCents)).join("\n"):"";}
+async function refresh(){try{const s=await api("/api/super-bingo/state");render(s);}catch(e){$("notice").textContent=e.message;if(!tg?.initData)$("notice").textContent="Open Super Bingo from the Victor Bingo Telegram Mini App.";}}
+async function buy(){if(busy||!selected.size)return;busy=true;$("buy").disabled=true;try{const result=await api("/api/super-bingo/tickets",{method:"POST",body:JSON.stringify({cardNumbers:[...selected]})});selected.clear();$("notice").textContent=result.tickets.length+" Super Cartela purchased successfully.";await refresh();}catch(e){$("notice").textContent=e.message;}finally{busy=false;if(state)renderSelection(state);}}
+async function claim(ticketId){if(busy)return;busy=true;try{await api("/api/super-bingo/claim",{method:"POST",body:JSON.stringify({ticketId})});$("notice").textContent="🏆 FULL ZIG verified! Prize credited to your Wallet.";await refresh();}catch(e){$("notice").textContent=e.message;}finally{busy=false;if(state)renderTickets(state);}}
+$("buy").addEventListener("click",buy);
+if(tg?.initData){refresh();setInterval(refresh,3000);}else{$("notice").textContent="Open Super Bingo from the Victor Bingo Telegram Mini App.";}
+</script></body></html>
